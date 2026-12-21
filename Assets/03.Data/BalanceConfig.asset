@@ -19,9 +19,16 @@ MonoBehaviour:
     CmToWorldY: 0.025
     LowTideCm: -8
     HighTideCm: 12
-    BaseRunDurationSec: 300
+    BaseRunDurationSec: 180
     LongEbbBonusSecPerLv: 90
-    GreatTideDurationSec: 1500
+    GreatTideDurationSec: 600
+    BaseStartSand: 15
+    BaseStartWater: 5
+    FeverChargeMax: 100
+    FeverDurationSec: 10
+    FeverMultiplier: 2
+    EarlyWaveShellBonus: 0.5
+    BaseDriftBottleChance: 0.25
     WaveIntervalSec: 20
     WavePreviewSec: 2
     WaveSurgeSec: 1.5

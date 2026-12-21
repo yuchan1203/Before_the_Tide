@@ -1,3 +1,4 @@
+using BeforeTheTide.Data;
 using UnityEngine;
 
 namespace BeforeTheTide.Audio
@@ -6,23 +7,30 @@ namespace BeforeTheTide.Audio
     {
         public static AudioManager Instance { get; private set; }
 
-        [Header("Optional External Clips (falls back to procedural audio if empty)")]
-        [SerializeField] private AudioClip _wavesLoopClip;
-        [SerializeField] private AudioClip _digClip;
-        [SerializeField] private AudioClip _waterClip;
-        [SerializeField] private AudioClip _buildClip;
-        [SerializeField] private AudioClip _waveCrashClip;
-        [SerializeField] private AudioClip _collapseClip;
-        [SerializeField] private AudioClip _shellClip;
-        [SerializeField] private AudioClip _uiClickClip;
-        [SerializeField] private AudioClip _glassClip;
+        [Header("Kenney Catalog (optional)")]
+        [SerializeField] private VisualAssetCatalogSO _catalog;
 
         private AudioSource _ambienceSource;
         private AudioSource _sfxSource;
+        private AudioClip _wavesLoopClip;
+        private AudioClip _waveCrashClip;
+        private AudioClip _waterClip;
+        private AudioClip _fallbackDigClip;
+        private AudioClip _fallbackBuildClip;
+        private AudioClip _fallbackCollapseClip;
+        private AudioClip _fallbackShellClip;
+        private AudioClip _fallbackUiClip;
+        private AudioClip _fallbackGlassClip;
+
         private float _musicVolume = 0.7f;
         private float _sfxVolume = 0.8f;
         private float _tideFactor = 0.35f;
         private bool _unlocked;
+
+        public void SetCatalog(VisualAssetCatalogSO catalog)
+        {
+            _catalog = catalog;
+        }
 
         private void Awake()
         {
@@ -47,15 +55,15 @@ namespace BeforeTheTide.Audio
 
         private void EnsureProceduralClips()
         {
-            if (_wavesLoopClip == null) _wavesLoopClip = CreateWaveAmbienceClip();
-            if (_digClip == null) _digClip = CreateNoiseBurstClip("ProcDig", 0.10f, 0.35f, 0.6f);
-            if (_waterClip == null) _waterClip = CreateToneNoiseClip("ProcWater", 0.16f, 440f, 680f, 0.30f);
-            if (_buildClip == null) _buildClip = CreateToneClip("ProcBuild", 0.12f, 220f, 150f, 0.40f);
-            if (_waveCrashClip == null) _waveCrashClip = CreateNoiseBurstClip("ProcWaveCrash", 0.90f, 0.50f, 0.25f);
-            if (_collapseClip == null) _collapseClip = CreateNoiseBurstClip("ProcCollapse", 0.38f, 0.38f, 0.4f);
-            if (_shellClip == null) _shellClip = CreateToneClip("ProcShell", 0.18f, 780f, 1180f, 0.35f);
-            if (_uiClickClip == null) _uiClickClip = CreateToneClip("ProcClick", 0.06f, 620f, 520f, 0.25f);
-            if (_glassClip == null) _glassClip = CreateToneClip("ProcGlass", 0.25f, 1240f, 1760f, 0.30f);
+            _wavesLoopClip = CreateWaveAmbienceClip();
+            _waveCrashClip = CreateNoiseBurstClip("ProcWaveCrash", 0.90f, 0.50f, 0.25f);
+            _waterClip = CreateToneNoiseClip("ProcWater", 0.16f, 440f, 680f, 0.30f);
+            _fallbackDigClip = CreateNoiseBurstClip("ProcDig", 0.10f, 0.35f, 0.6f);
+            _fallbackBuildClip = CreateToneClip("ProcBuild", 0.12f, 220f, 150f, 0.40f);
+            _fallbackCollapseClip = CreateNoiseBurstClip("ProcCollapse", 0.38f, 0.38f, 0.4f);
+            _fallbackShellClip = CreateToneClip("ProcShell", 0.18f, 780f, 1180f, 0.35f);
+            _fallbackUiClip = CreateToneClip("ProcClick", 0.06f, 620f, 520f, 0.25f);
+            _fallbackGlassClip = CreateToneClip("ProcGlass", 0.25f, 1240f, 1760f, 0.30f);
         }
 
         public void UnlockAndStartAmbience()
@@ -80,19 +88,32 @@ namespace BeforeTheTide.Audio
 
         public void SetTideProgress(float progress01)
         {
-            _tideFactor = Mathf.Lerp(0.35f, 0.78f, Mathf.Clamp01(progress01));
+            _tideFactor = Mathf.Lerp(0.32f, 0.72f, Mathf.Clamp01(progress01));
             if (_ambienceSource != null)
                 _ambienceSource.volume = _musicVolume * _tideFactor;
         }
 
-        public void PlayDig() => PlaySfx(_digClip, Random.Range(0.92f, 1.12f), 0.7f);
-        public void PlayWater() => PlaySfx(_waterClip, Random.Range(0.95f, 1.1f), 0.7f);
-        public void PlayBuild() => PlaySfx(_buildClip, Random.Range(0.9f, 1.08f), 0.85f);
-        public void PlayWaveCrash(bool big) => PlaySfx(_waveCrashClip, big ? 0.75f : 0.95f, big ? 1.0f : 0.7f);
-        public void PlayCollapse() => PlaySfx(_collapseClip, Random.Range(0.8f, 0.95f), 0.8f);
-        public void PlayShell(int combo = 1) => PlaySfx(_shellClip, Mathf.Min(1.8f, 1f + (combo - 1) * 0.08f), 0.8f);
-        public void PlayUiClick() => PlaySfx(_uiClickClip, 1f, 0.65f);
-        public void PlayGlass() => PlaySfx(_glassClip, Random.Range(0.94f, 1.16f), 0.75f);
+        public void PlayDig() => PlayFrom(_catalog?.DigClips, _fallbackDigClip, Random.Range(0.92f, 1.15f), 0.65f);
+        public void PlayWater() => PlaySfx(_waterClip, Random.Range(0.92f, 1.12f), 0.72f);
+        public void PlayBuild() => PlayFrom(_catalog?.BuildClips, _fallbackBuildClip, Random.Range(0.92f, 1.10f), 0.80f);
+        public void PlayHeavyBuild() => PlayFrom(_catalog?.HeavyBuildClips, _fallbackBuildClip, Random.Range(0.90f, 1.04f), 0.88f);
+        public void PlayWaveCrash(bool big) => PlaySfx(_waveCrashClip, big ? 0.72f : 0.94f, big ? 1.0f : 0.68f);
+        public void PlayCollapse() => PlayFrom(_catalog?.CollapseClips, _fallbackCollapseClip, Random.Range(0.82f, 0.98f), 0.82f);
+        public void PlayShell(int combo = 1) => PlayFrom(_catalog?.ShellCoinClips, _fallbackShellClip, Mathf.Min(1.75f, 1f + (combo - 1) * 0.08f), 0.82f);
+        public void PlayUiClick() => PlayFrom(_catalog?.UiClickClips, _fallbackUiClip, Random.Range(0.96f, 1.04f), 0.65f);
+        public void PlayConfirm() => PlayFrom(_catalog?.ConfirmClips, _fallbackGlassClip, 1f, 0.85f);
+        public void PlayError() => PlayFrom(_catalog?.ErrorClips, _fallbackUiClip, 0.75f, 0.65f);
+        public void PlayGlass() => PlayFrom(_catalog?.GlassClinkClips, _fallbackGlassClip, Random.Range(0.94f, 1.16f), 0.82f);
+
+        private void PlayFrom(AudioClip[] clips, AudioClip fallback, float pitch, float scale)
+        {
+            if (clips != null && clips.Length > 0)
+            {
+                var c = clips[Random.Range(0, clips.Length)];
+                if (c != null) { PlaySfx(c, pitch, scale); return; }
+            }
+            PlaySfx(fallback, pitch, scale);
+        }
 
         private void PlaySfx(AudioClip clip, float pitch, float scale)
         {
@@ -113,7 +134,7 @@ namespace BeforeTheTide.Audio
                 float env = 0.35f + 0.35f * Mathf.Sin(t * Mathf.PI * 0.5f) * Mathf.Sin(t * Mathf.PI * 0.5f);
                 float white = (Random.value * 2f - 1f);
                 smooth = Mathf.Lerp(smooth, white, 0.05f);
-                data[i] = smooth * env * 0.65f;
+                data[i] = smooth * env * 0.60f;
             }
             var clip = AudioClip.Create("ProcWaves", len, 1, sr, false);
             clip.SetData(data, 0);

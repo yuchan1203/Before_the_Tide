@@ -32,6 +32,8 @@ MonoBehaviour:
     IsFlagAttachment: 0
     IsShellDecor: 0
     IsDrain: 0
+    IsGate: 0
+    IsPier: 0
     IsStackable: 0
     UnlockTide: 1
     UnlockUpgradeId: 

@@ -16,16 +16,18 @@ namespace BeforeTheTide.Economy
         private RunState _runState;
         private Wallet _wallet;
         private RepairSystem _repair;
+        private Func<float> _getFeverMult;
 
         private readonly Dictionary<string, int> _counts = new Dictionary<string, int>();
 
-        public void Initialize(GameDesignDatabase db, GameState state, RunState runState, Wallet wallet, RepairSystem repair)
+        public void Initialize(GameDesignDatabase db, GameState state, RunState runState, Wallet wallet, RepairSystem repair, Func<float> getFeverMult = null)
         {
             _db = db;
             _state = state;
             _runState = runState;
             _wallet = wallet;
             _repair = repair;
+            _getFeverMult = getFeverMult;
         }
 
         public void ResetForRun()
@@ -105,8 +107,9 @@ namespace BeforeTheTide.Economy
                 return;
 
             float dt = Time.deltaTime;
-            if (_wallet.SandRatePerSec > 0.0) _wallet.AddSand(_wallet.SandRatePerSec * dt, false);
-            if (_wallet.WaterRatePerSec > 0.0) _wallet.AddWater(_wallet.WaterRatePerSec * dt, false);
+            float feverMult = _getFeverMult != null ? _getFeverMult() : 1f;
+            if (_wallet.SandRatePerSec > 0.0) _wallet.AddSand(_wallet.SandRatePerSec * feverMult * dt, false);
+            if (_wallet.WaterRatePerSec > 0.0) _wallet.AddWater(_wallet.WaterRatePerSec * feverMult * dt, false);
 
             var sister = _db.GetHelper("cousin");
             if (sister != null)

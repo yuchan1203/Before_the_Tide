@@ -1,0 +1,122 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c47e1b3539c11434d94e1e1156b95772, type: 3}
+  m_Name: VisualAssetCatalog
+  m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.VisualAssetCatalogSO
+  TerrainSandMat: {fileID: 2100000, guid: 947557ac222c6b043b20ad19ac4ac411, type: 2}
+  SculptedSandDryMat: {fileID: 2100000, guid: 13646901d557fd54998772215239e6f2, type: 2}
+  SculptedSandWetMat: {fileID: 2100000, guid: 262a4b41101511d4fa79dda02eb3ed5f, type: 2}
+  SculptedSandGoldMat: {fileID: 2100000, guid: 6a694c89747674d42a89973c3cf5bd6b, type: 2}
+  SculptedSandDamagedMat: {fileID: 2100000, guid: 159368b6edc068b43acd8aba4683d3d7, type: 2}
+  OceanWaterMat: {fileID: 2100000, guid: 16fec92266c0242439f253f4eff50584, type: 2}
+  LandWaterMat: {fileID: 2100000, guid: 6e488b9c933697540bdc4be368e03763, type: 2}
+  BeachPropMat: {fileID: 2100000, guid: 968e62581b4278d4d872d13acf0dbed8, type: 2}
+  CastlePropMat: {fileID: 2100000, guid: 0e402d529e91ecc44809ed93d5b65a1a, type: 2}
+  PiratePropMat: {fileID: 2100000, guid: 594d3e8a033c8024b8d317250035a39a, type: 2}
+  SurvivalPropMat: {fileID: 2100000, guid: 46c7aa4bfe4c6544bac177de18b311c8, type: 2}
+  WatercraftPropMat: {fileID: 2100000, guid: 623d41ef3830d5f47a598b25624c4dd7, type: 2}
+  LighthouseBeamMat: {fileID: 2100000, guid: 2f1773762087f4f4ab11be95027946b8, type: 2}
+  ParticleSandMat: {fileID: 2100000, guid: e6bb3588f379c1a4cb35d442ea1d10c4, type: 2}
+  ParticleWaterMat: {fileID: 2100000, guid: 006b3d2beb277484db916e6bbff12210, type: 2}
+  ParticleSparkleMat: {fileID: 2100000, guid: 646298da7b32def4589c20cd8b8d58fe, type: 2}
+  ParticleFoamMat: {fileID: 2100000, guid: f5478f72a05f49644812d08383d322cb, type: 2}
+  ParticleDustMat: {fileID: 2100000, guid: f451d42080380a2419bae0abc1d83b4a, type: 2}
+  MoundPrefab: {fileID: 7560306712031485093, guid: 1af23a8dcf047454d975acd926665a6d, type: 3}
+  CoreMoundPrefab: {fileID: 3453117574936082314, guid: 3c520a361ff0f584695ba516c503d273, type: 3}
+  TowerBasePrefab: {fileID: 1735067476933686034, guid: bcb4311f13ccd2546b79c51a974df929, type: 3}
+  TowerMidPrefab: {fileID: 562866096309922934, guid: 544b8b4c91715b342827aca95333abd5, type: 3}
+  TowerMidWindowPrefab: {fileID: 8891222220306276856, guid: 585486ceab63ed04588494f0a2d4d223, type: 3}
+  TowerTopPrefab: {fileID: 6504797908823579841, guid: 54d7e41666d80ff448791aa38b27c482, type: 3}
+  TowerRoofPrefab: {fileID: 6359623473995491931, guid: 3de10127d44bc6949a986072ac6bc978, type: 3}
+  WallStraightPrefab: {fileID: 4612446327845180141, guid: 311c1e6dcea031c4a976362c2052d762, type: 3}
+  WallCornerPrefab: {fileID: 1202702137688159019, guid: a5f76dc347bf23744b91dac2e4193125, type: 3}
+  WallHalfPrefab: {fileID: 3411090530250147223, guid: 2253d5658044f1b4d9f02baf1ae7a851, type: 3}
+  GatePrefab: {fileID: 3276275493774945474, guid: f3b96493e1d1b8045bac74d8e3ea140c, type: 3}
+  PierPrefab: {fileID: 3074660857808235198, guid: 2eda1afcfd80f4245abba3eb1f981f90, type: 3}
+  SeawallBasePrefab: {fileID: 225546652498631082, guid: d5bf800696c7cc949b2922ea44e35400, type: 3}
+  SeawallTopPrefab: {fileID: 4493696406449181620, guid: cd36dd25f9e8f0b4491c646ef6d10eb2, type: 3}
+  SandbagPrefab: {fileID: 2544932391015553539, guid: 0fe8445610f90034896ca3014f6a60b9, type: 3}
+  FlagPrefab: {fileID: 3241473210626831127, guid: ee8fa59f6ea6b9647990fa7a9dc04e1b, type: 3}
+  BeachCampPrefab: {fileID: 8005749295862291626, guid: 7f63767d4873ec5448d169f48471134f, type: 3}
+  DrainPrefab: {fileID: 588809285378467420, guid: 1d9a8ec5a6394b74eb4571bbd24b224e, type: 3}
+  TreasureDecorPrefab: {fileID: 1959062646835628730, guid: f4b946118743679409909496fd617b3d, type: 3}
+  LighthousePrefab: {fileID: 3930791756349679764, guid: c715a6168a59c6d42850de0c6507e111, type: 3}
+  RuinsPrefab: {fileID: 2755317768676827829, guid: bcb768c2958b09442b8dc5b7cda82a41, type: 3}
+  PalmTallPrefab: {fileID: 2600770679829423884, guid: f51f8527834537a46887a763bfa1ddad, type: 3}
+  PalmSmallPrefab: {fileID: 2478648112487612025, guid: a057008a200d8ab4f91bb82ff213b291, type: 3}
+  PalmBendPrefab: {fileID: 6041592066585052620, guid: a1008b09f073f924b9e01fef8c5ed520, type: 3}
+  RockLargePrefab: {fileID: 8010544585340515971, guid: 0dad5dba163dac849bd1032c244b590b, type: 3}
+  RockSmallPrefab: {fileID: 6670912789696022299, guid: ef37e0f52d0761e4ba4b6da7b84ef8b8, type: 3}
+  BeachGrassPrefab: {fileID: 3136655025155506276, guid: 13035d6a8d9b54440a4b18536acb7e1b, type: 3}
+  ParasolPrefab: {fileID: 2571844739190339388, guid: b910f3ff35bc5184fb43301533aaea9c, type: 3}
+  BeachChairPrefab: {fileID: 4499586362834333952, guid: d1ce8b912a098e84eb1409f7770c84fd, type: 3}
+  BeachBallPrefab: {fileID: 7179232751641531308, guid: 1939449237e6d1b4eb03f82ffb1b330f, type: 3}
+  BucketPropPrefab: {fileID: 4959075071929800238, guid: 1b12a880af33a8b4ea536aeba5e43c72, type: 3}
+  ShovelPropPrefab: {fileID: 3286240719528879186, guid: 83f800201f40b7e44b6ba01ddf27cf38, type: 3}
+  StarfishPrefab: {fileID: 5440684549492017117, guid: 08adba05c22e7074fb584708edffca6a, type: 3}
+  BoatPrefabs:
+  - {fileID: 3958294227941121983, guid: 5f74d6d54d09ab14ab7bddc9b863f443, type: 3}
+  - {fileID: 7158006583651423673, guid: cc5a71d1f58f2b547944cb334b725fea, type: 3}
+  - {fileID: 238006759774099197, guid: 5a496fd5c439b39408cc4e2da9a211aa, type: 3}
+  - {fileID: 6175209797684753339, guid: c263ed350b6f900449ff9377e9cfd8c9, type: 3}
+  BuoyPrefab: {fileID: 5292341789969826943, guid: 3e4231c80918174459fa25c556fcaa74, type: 3}
+  ShellPickupPrefab: {fileID: 7490533443565280429, guid: 22eb6538b68279746ade47cd76fafc08, type: 3}
+  DriftBottlePrefab: {fileID: 784765925836110153, guid: 966cd1be0b79bf9448402d189a337c4e, type: 3}
+  UiPanelCream: {fileID: 21300000, guid: 3a08f68a0982ffd40929aaef99acf43e, type: 3}
+  UiPanelSand: {fileID: 21300000, guid: c411fab6d2a0a01428b5061a41f1a399, type: 3}
+  UiBtnYellow: {fileID: 21300000, guid: 404e20af7b502b0449201a360ccf9d3d, type: 3}
+  UiBtnRed: {fileID: 21300000, guid: edb50e2ed8134884ca422e46997ed943, type: 3}
+  UiBtnBlue: {fileID: 21300000, guid: c26f10262bab2014cbbfebc2514b8cff, type: 3}
+  UiBtnGreen: {fileID: 21300000, guid: 405f0ece3d9959548aecea2f9cc0ca8f, type: 3}
+  UiBtnGrey: {fileID: 21300000, guid: b5371d68fd24e4146804990043afea55, type: 3}
+  UiBarBg: {fileID: 21300000, guid: 9ee1da57fe38225428903347d3f5bde3, type: 3}
+  UiBarFill: {fileID: 21300000, guid: 80ea8e3108127a8489dde8706c3bd959, type: 3}
+  UiBadgeSquare: {fileID: 21300000, guid: 4bf3c27d4d05c8445a4295ee9f2acfcf, type: 3}
+  DigClips:
+  - {fileID: 8300000, guid: 192dd33350d03a64d9ee6240a2f36966, type: 3}
+  - {fileID: 8300000, guid: 1eea25fd56bb0e1408be26649e4e0f34, type: 3}
+  - {fileID: 8300000, guid: eb505db5c571c9d42a9e5fcae4c6dde4, type: 3}
+  - {fileID: 8300000, guid: a603179d2d5237b40827f7397364f568, type: 3}
+  BuildClips:
+  - {fileID: 8300000, guid: 88671893535c5ab41821c0f3fc6b5722, type: 3}
+  - {fileID: 8300000, guid: 702f8d9cac8262348b8a6b30c071d39b, type: 3}
+  - {fileID: 8300000, guid: b8372c2130ada4f48b55915c48d05b05, type: 3}
+  HeavyBuildClips:
+  - {fileID: 8300000, guid: 338b9a1851af8664faeb27151e8eedeb, type: 3}
+  - {fileID: 8300000, guid: 3ffa8e40b782ce444af2f5e9459f5609, type: 3}
+  - {fileID: 8300000, guid: c1e1226c9c1041146a8ea401f87f4e5b, type: 3}
+  ShellCoinClips:
+  - {fileID: 8300000, guid: b9db737860326904c8705a16128f7874, type: 3}
+  - {fileID: 8300000, guid: d842a159a4c08374a8f416b1a9a18067, type: 3}
+  - {fileID: 8300000, guid: 037f5aab8083c39428a58dc07d991cf5, type: 3}
+  - {fileID: 8300000, guid: 57e9cb44ad088b442ad9de6986133a98, type: 3}
+  GlassClinkClips:
+  - {fileID: 8300000, guid: 3ce941ecd5c5fb046b049883da85a672, type: 3}
+  - {fileID: 8300000, guid: 333a51ad0fde078478dc6f256de52409, type: 3}
+  - {fileID: 8300000, guid: 7bde38c2cc4b5a24ca48f4fe20bede95, type: 3}
+  - {fileID: 8300000, guid: 7d0bc9b3b225d78408f8db20b49a0be2, type: 3}
+  UiClickClips:
+  - {fileID: 8300000, guid: f3768f3c5c7e98844bb1fa2d0bb8d689, type: 3}
+  - {fileID: 8300000, guid: e100aed7b00c5e048b9e475d5911be71, type: 3}
+  - {fileID: 8300000, guid: 914f5eccc3520e047ac5f34854f1e0c9, type: 3}
+  - {fileID: 8300000, guid: 08ccfdd7ac6b8ca4fa5f25fe41ffc09f, type: 3}
+  ConfirmClips:
+  - {fileID: 8300000, guid: 9f7ca1f80a9551246be998b5062285cf, type: 3}
+  - {fileID: 8300000, guid: 48d75c9281ecc934f8642bdd1905ba66, type: 3}
+  - {fileID: 8300000, guid: 7dbdc1a93f2a9624a8619308a62e07ba, type: 3}
+  ErrorClips:
+  - {fileID: 8300000, guid: d76f021e47d35aa429e922e790a4d971, type: 3}
+  - {fileID: 8300000, guid: 65551c1a58ad40e409dbc0269d7d1a2f, type: 3}
+  CollapseClips:
+  - {fileID: 8300000, guid: 4bb11e0a9c400054e8481d0864f531d0, type: 3}
+  - {fileID: 8300000, guid: 826f7f8729237424dad3c3eb0e11d032, type: 3}
+  - {fileID: 8300000, guid: 5677692bab409bd4999ec5923fb30c27, type: 3}

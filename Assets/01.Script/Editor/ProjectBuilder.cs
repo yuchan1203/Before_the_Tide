@@ -39,6 +39,7 @@ namespace BeforeTheTide.Editor
             EnsureFolder(MatRoot);
 
             var jua = ConfigureKoreanFonts();
+            var catalog = AssetPrefabBaker.BakeAll();
             var dbAsset = BuildDesignDatabase();
             var supaAsset = CreateOrLoadSO<SupabaseConfigSO>(DataRoot + "/SupabaseConfig.asset", so =>
             {
@@ -48,37 +49,12 @@ namespace BeforeTheTide.Editor
                 so.TimeoutSeconds = 10f;
             });
 
-            var sandMat = CreateOrUpdateMaterial(MatRoot + "/Mat_ToonSand.mat", "BeforeTheTide/ToonSand", mat =>
-            {
-                mat.SetColor("_BaseColor", Color.white);
-                mat.SetColor("_ShadowTint", new Color(0.72f, 0.57f, 0.38f, 1f));
-                mat.SetFloat("_StripeStrength", 0.045f);
-            });
+            var sandMat = catalog.TerrainSandMat;
+            var oceanMat = catalog.OceanWaterMat;
+            var landWaterMat = catalog.LandWaterMat;
 
-            var oceanMat = CreateOrUpdateMaterial(MatRoot + "/Mat_ToonWater_Ocean.mat", "BeforeTheTide/ToonWater", mat =>
-            {
-                mat.SetColor("_BaseColor", new Color(0.498f, 0.839f, 0.816f, 0.86f));
-                mat.SetColor("_DeepColor", new Color(0.184f, 0.561f, 0.659f, 0.96f));
-                mat.SetFloat("_WaveAmp", 0.055f);
-                mat.SetFloat("_WaveSpeed", 1.5f);
-                mat.SetFloat("_WaveFreq", 0.65f);
-                mat.SetFloat("_UseVertexColor", 0f);
-                mat.renderQueue = 3000;
-            });
-
-            var landWaterMat = CreateOrUpdateMaterial(MatRoot + "/Mat_ToonWater_Land.mat", "BeforeTheTide/ToonWater", mat =>
-            {
-                mat.SetColor("_BaseColor", new Color(0.498f, 0.839f, 0.816f, 0.78f));
-                mat.SetColor("_DeepColor", new Color(0.184f, 0.561f, 0.659f, 0.90f));
-                mat.SetFloat("_WaveAmp", 0.012f);
-                mat.SetFloat("_WaveSpeed", 2.0f);
-                mat.SetFloat("_WaveFreq", 1.2f);
-                mat.SetFloat("_UseVertexColor", 1f);
-                mat.renderQueue = 3010;
-            });
-
-            BuildTitleScene(jua, dbAsset, supaAsset, sandMat, oceanMat);
-            BuildGameScene(jua, dbAsset, supaAsset, sandMat, oceanMat, landWaterMat);
+            BuildTitleScene(jua, dbAsset, catalog, supaAsset, sandMat, oceanMat);
+            BuildGameScene(jua, dbAsset, catalog, supaAsset, sandMat, oceanMat, landWaterMat);
 
             EditorBuildSettings.scenes = new[]
             {
@@ -133,15 +109,17 @@ namespace BeforeTheTide.Editor
             {
                 MakeBuilding("mound", "모래 더미", 10f, 5, 0, 0, 1f, 1f, 15f, 0.1, 1f, 1, false, true, 0, false, false, false, false, false, 1, "", "가장 싸고 약한 벽", "#E9D5A8", "4"),
                 MakeBuilding("tower", "성탑", 15f, 20, 5, 0, 1.7f, 1.5f, 40f, 1.0, 1.8f, 3, true, false, 0, false, false, false, false, true, 1, "", "감탄의 주 원천", "#C8A26E", "5"),
-                MakeBuilding("wall", "성벽", 20f, 15, 3, 0, 1f, 1f, 60f, 0.3, 1f, 1, false, true, 0, false, false, false, false, false, 1, "", "탑을 잇는 드래그 벽", "#C8A26E", "6"),
-                MakeBuilding("trench", "도랑", -20f, 0, 0, 0, 1f, 1f, 999f, 0.05, 1f, 2, false, true, 8, false, false, false, false, true, 2, "", "파도 물 흡수(+8 모래)", "#9C7B52", "7"),
-                MakeBuilding("sandbag", "모래주머니", 15f, 10, 0, 0, 1f, 1f, 30f, 0.0, 1f, 1, false, true, 0, true, false, false, false, false, 3, "unlock_sandbag", "파도 1번 임시 방어", "#D8C9A3", "8"),
+                MakeBuilding("wall", "성벽", 20f, 15, 3, 0, 1f, 1f, 60f, 0.3, 1f, 1, false, true, 0, false, false, false, false, false, 1, "", "오토타일 성벽(드래그)", "#C8A26E", "6"),
+                MakeBuilding("sand_gate", "성문", 25f, 35, 10, 0, 1f, 1f, 95f, 1.5, 1f, 1, false, false, 0, false, false, false, false, false, 1, "", "인접 탑·벽 감탄 +40%", "#F0CD7B", "7"),
+                MakeBuilding("trench", "도랑", -20f, 0, 0, 0, 1f, 1f, 999f, 0.05, 1f, 2, false, true, 8, false, false, false, false, true, 2, "", "파도 물 흡수(+8 모래)", "#9C7B52", "8"),
+                MakeBuilding("sandbag", "모래주머니", 15f, 10, 0, 0, 1f, 1f, 30f, 0.0, 1f, 1, false, true, 0, true, false, false, false, false, 3, "unlock_sandbag", "파도 1번 임시 방어", "#D8C9A3", ""),
                 MakeBuilding("seawall", "방파제", 25f, 60, 20, 0, 1.8f, 1.8f, 200f, 0.0, 1f, 2, true, true, 0, false, false, false, false, true, 3, "unlock_seawall", "높이로 파도를 막는 벽", "#B89260", "9"),
-                MakeBuilding("flag", "깃발", 0f, 0, 0, 30, 1f, 1f, 999f, 0.0, 1f, 1, false, false, 0, false, true, false, false, false, 4, "unlock_flag", "성탑 감탄 +20%", "#E8483B", "0"),
-                MakeBuilding("house", "모래 집", 20f, 150, 40, 0, 1f, 1f, 120f, 5.0, 1f, 1, false, false, 0, false, false, false, false, false, 5, "unlock_house", "구경꾼이 모이는 마을", "#C8A26E", ""),
+                MakeBuilding("pier", "나무 부두", 12f, 45, 0, 35, 1f, 1f, 150f, 0.8, 1f, 1, false, true, 0, false, false, false, false, false, 3, "unlock_pier", "뒤쪽 3칸 피해 -35%", "#8C5E3C", "0"),
+                MakeBuilding("flag", "깃발", 0f, 0, 0, 30, 1f, 1f, 999f, 0.0, 1f, 1, false, false, 0, false, true, false, false, false, 4, "unlock_flag", "성탑 감탄 +20%", "#E8483B", ""),
+                MakeBuilding("house", "해변 캠프", 20f, 150, 40, 0, 1f, 1f, 120f, 5.0, 1f, 1, false, false, 0, false, false, false, false, false, 5, "unlock_house", "파라솔과 텐트 휴양지", "#C8A26E", ""),
                 MakeBuilding("drain", "배수로", -30f, 0, 0, 120, 1f, 1f, 999f, 0.0, 1f, 1, false, true, 0, false, false, false, true, false, 6, "unlock_drain", "바다 연결 시 초당 8 배수", "#6E7B85", ""),
-                MakeBuilding("shell_decor", "조개 장식", 0f, 0, 0, 50, 1f, 1f, 999f, 0.0, 1f, 1, false, false, 0, false, false, true, false, false, 7, "unlock_shell_decor", "주변 3x3 감탄 +10%", "#F6C744", ""),
-                MakeBuilding("lighthouse", "등대", 120f, 8000, 1500, 1000, 1f, 1f, 800f, 150.0, 1f, 1, false, false, 0, false, false, false, false, false, 10, "unlock_lighthouse", "밤을 밝히는 랜드마크", "#E8483B", "")
+                MakeBuilding("shell_decor", "보물 장식", 0f, 0, 0, 50, 1f, 1f, 999f, 0.0, 1f, 1, false, false, 0, false, false, true, false, false, 7, "unlock_shell_decor", "주변 3x3 감탄 +10%", "#F6C744", ""),
+                MakeBuilding("lighthouse", "대등대", 120f, 8000, 1500, 1000, 1f, 1f, 800f, 150.0, 1f, 1, false, false, 0, false, false, false, false, false, 10, "unlock_lighthouse", "반경 4칸 피해 -40%!", "#E8483B", "")
             };
 
             var tools = new List<ToolDefSO>
@@ -188,6 +166,8 @@ namespace BeforeTheTide.Editor
                 MakeUpgrade("unlock_sandbag", UpgradeBranch.Defend, "모래주머니 해금", "임시 방어 모래주머니", 6, 1f, null, 1, 1, "", 0, 0, false, UpgradeEffectType.UnlockBuilding, 1f, "sandbag"),
                 MakeUpgrade("unlock_seawall", UpgradeBranch.Defend, "방파제 해금", "영구 방어 방파제 해금", 10, 1f, null, 1, 1, "", 0, 0, false, UpgradeEffectType.UnlockBuilding, 1f, "seawall"),
                 MakeUpgrade("unlock_drain", UpgradeBranch.Defend, "배수로 해금", "물웅덩이 고속 배수", 25, 1f, null, 1, 1, "unlock_seawall", 0, 0, false, UpgradeEffectType.UnlockBuilding, 1f, "drain"),
+                MakeUpgrade("unlock_pier", UpgradeBranch.Defend, "나무 부두 해금", "뒤쪽 3칸 피해 -35%", 8, 1f, null, 1, 1, "", 0, 0, false, UpgradeEffectType.UnlockBuilding, 1f, "pier"),
+                MakeUpgrade("lucky_bottle", UpgradeBranch.Defend, "행운의 유리병", "파도 표류병 확률·보상 +", 6, 1.9f, null, 5, 1, "", 0, 0, false, UpgradeEffectType.LuckyBottle, 1f),
                 MakeUpgrade("shell_eye", UpgradeBranch.Defend, "조개 눈썰미", "파도 조개 드롭 +50%", 5, 1.8f, null, 5, 1, "", 0, 0, false, UpgradeEffectType.ShellEye, 0.5f),
                 MakeUpgrade("sea_glass_lens", UpgradeBranch.Defend, "바다유리 돋보기", "정산 바다유리 +10%", 10, 2.0f, null, 5, 4, "", 0, 0, false, UpgradeEffectType.SeaGlassLens, 0.1f),
                 // Ending
@@ -237,24 +217,24 @@ namespace BeforeTheTide.Editor
             });
         }
 
-        private static void BuildTitleScene(TMP_FontAsset font, DesignDatabaseSO db, SupabaseConfigSO supa, Material sandMat, Material oceanMat)
+        private static void BuildTitleScene(TMP_FontAsset font, DesignDatabaseSO db, VisualAssetCatalogSO catalog, SupabaseConfigSO supa, Material sandMat, Material oceanMat)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             var camGo = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
             var cam = camGo.GetComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.76f, 0.90f, 0.96f);
+            cam.backgroundColor = new Color(0.70f, 0.89f, 0.96f);
             cam.orthographic = true;
-            cam.orthographicSize = 4.5f;
-            camGo.transform.position = new Vector3(0f, 6.2f, -6.5f);
-            camGo.transform.rotation = Quaternion.Euler(36f, 0f, 0f);
+            cam.orthographicSize = 5.0f;
+            camGo.transform.position = new Vector3(0f, 6.8f, -7.8f);
+            camGo.transform.rotation = Quaternion.Euler(34f, 0f, 0f);
 
             var lightGo = new GameObject("Directional Light", typeof(Light));
             var light = lightGo.GetComponent<Light>();
             light.type = LightType.Directional;
             light.color = new Color(1f, 0.96f, 0.87f);
-            light.intensity = 1.9f;
+            light.intensity = 1.85f;
             light.shadows = LightShadows.Soft;
             lightGo.transform.rotation = Quaternion.Euler(46f, -28f, 0f);
 
@@ -267,6 +247,7 @@ namespace BeforeTheTide.Editor
             var ctrl = ctrlGo.GetComponent<TitleSceneController>();
             ctrl.DefaultFont = font;
             ctrl.DatabaseAsset = db;
+            ctrl.VisualCatalog = catalog;
             ctrl.SupabaseConfig = supa;
             ctrl.ToonSandMaterial = sandMat;
             ctrl.OceanWaterMaterial = oceanMat;
@@ -275,7 +256,7 @@ namespace BeforeTheTide.Editor
             EditorSceneManager.SaveScene(scene, SceneRoot + "/TitleScene.unity");
         }
 
-        private static void BuildGameScene(TMP_FontAsset font, DesignDatabaseSO db, SupabaseConfigSO supa, Material sandMat, Material oceanMat, Material landWaterMat)
+        private static void BuildGameScene(TMP_FontAsset font, DesignDatabaseSO db, VisualAssetCatalogSO catalog, SupabaseConfigSO supa, Material sandMat, Material oceanMat, Material landWaterMat)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -283,7 +264,7 @@ namespace BeforeTheTide.Editor
             camGo.tag = "MainCamera";
             var cam = camGo.GetComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.79f, 0.91f, 0.96f);
+            cam.backgroundColor = new Color(0.76f, 0.90f, 0.96f);
             cam.orthographic = true;
             cam.orthographicSize = 4.8f;
 
@@ -305,7 +286,9 @@ namespace BeforeTheTide.Editor
             var agentsRoot = new GameObject("AgentsRoot");
             var shellsRoot = new GameObject("ShellDropsRoot");
             var propsRoot = new GameObject("PropsRoot");
+            var envRoot = new GameObject("EnvironmentRoot");
             var previewGo = new GameObject("PlacementPreview", typeof(PlacementPreview));
+            var vfxGo = new GameObject("VfxManager", typeof(VfxManager));
             var audioGo = new GameObject("AudioManager", typeof(AudioManager));
             var hudGo = new GameObject("GameHud", typeof(GameUiController));
 
@@ -318,10 +301,12 @@ namespace BeforeTheTide.Editor
                 typeof(AppealSystem),
                 typeof(HelperSystem),
                 typeof(StructureViewManager),
-                typeof(AgentVisualManager));
+                typeof(AgentVisualManager),
+                typeof(CoastalEnvironmentManager));
 
             var gm = gmGo.GetComponent<GameManager>();
             gm.DatabaseAsset = db;
+            gm.VisualCatalog = catalog;
             gm.SupabaseConfig = supa;
             gm.DefaultFont = font;
             gm.ToonSandMaterial = sandMat;
@@ -338,6 +323,8 @@ namespace BeforeTheTide.Editor
             gm.StructureViews = gmGo.GetComponent<StructureViewManager>();
             gm.PlacementPreview = previewGo.GetComponent<PlacementPreview>();
             gm.AgentViews = gmGo.GetComponent<AgentVisualManager>();
+            gm.EnvironmentManager = gmGo.GetComponent<CoastalEnvironmentManager>();
+            gm.VfxManager = vfxGo.GetComponent<VfxManager>();
             gm.SkyController = lightGo.GetComponent<SkyAndLightingController>();
             gm.AudioManager = audioGo.GetComponent<AudioManager>();
             gm.HudController = hudGo.GetComponent<GameUiController>();
@@ -347,6 +334,7 @@ namespace BeforeTheTide.Editor
             gm.AgentsRoot = agentsRoot.transform;
             gm.ShellDropsRoot = shellsRoot.transform;
             gm.PropsRoot = propsRoot.transform;
+            gm.EnvironmentRoot = envRoot.transform;
             gm.SunLight = light;
 
             EditorSceneManager.SaveScene(scene, SceneRoot + "/GameScene.unity");

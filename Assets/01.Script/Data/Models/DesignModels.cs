@@ -38,7 +38,8 @@ namespace BeforeTheTide.Data
         ReadSea = 9,
         ShellEye = 10,
         SeaGlassLens = 11,
-        PrepareGreatTide = 12
+        PrepareGreatTide = 12,
+        LuckyBottle = 13
     }
 
     [Serializable]
@@ -63,6 +64,8 @@ namespace BeforeTheTide.Data
         public bool IsFlagAttachment;
         public bool IsShellDecor;
         public bool IsDrain;
+        public bool IsGate;
+        public bool IsPier;
         public bool IsStackable;
         public int UnlockTide = 1;
         public string UnlockUpgradeId;
@@ -159,9 +162,16 @@ namespace BeforeTheTide.Data
 
         public float LowTideCm = -8f;
         public float HighTideCm = 12f;
-        public float BaseRunDurationSec = 300f;
+        public float BaseRunDurationSec = 180f;
         public float LongEbbBonusSecPerLv = 90f;
-        public float GreatTideDurationSec = 1500f;
+        public float GreatTideDurationSec = 600f;
+        public double BaseStartSand = 15.0;
+        public double BaseStartWater = 5.0;
+        public float FeverChargeMax = 100f;
+        public float FeverDurationSec = 10f;
+        public float FeverMultiplier = 2.0f;
+        public float EarlyWaveShellBonus = 0.5f;
+        public float BaseDriftBottleChance = 0.25f;
 
         public float WaveIntervalSec = 20f;
         public float WavePreviewSec = 2f;

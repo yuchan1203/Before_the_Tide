@@ -127,5 +127,42 @@ namespace BeforeTheTide.Tests
             // floor(sqrt(2558) * 1.2) = floor(60.69) = 60
             Assert.AreEqual(60, db.CalculateSeaGlass(score, 2));
         }
+
+        [Test]
+        public void FeverSystemActivatesAndExpiresCorrectly()
+        {
+            var fever = new BeforeTheTide.Economy.FeverSystem();
+            fever.Configure(100f, 10f, 2.0f);
+            bool started = false;
+            fever.OnFeverStarted += () => started = true;
+
+            fever.AddCharge(60f);
+            Assert.IsFalse(fever.IsActive);
+            Assert.AreEqual(1.0f, fever.CurrentMultiplier, 0.001f);
+
+            fever.AddCharge(50f);
+            Assert.IsTrue(started);
+            Assert.IsTrue(fever.IsActive);
+            Assert.AreEqual(2.0f, fever.CurrentMultiplier, 0.001f);
+
+            fever.Tick(11f);
+            Assert.IsFalse(fever.IsActive);
+            Assert.AreEqual(1.0f, fever.CurrentMultiplier, 0.001f);
+        }
+
+        [Test]
+        public void PierAndLighthouseReduceWaveDamage()
+        {
+            var db = new GameDesignDatabase(_balance, null, null, null, null, null, null);
+            var dmg = new DamageSystem(db, _grid);
+
+            int pierIdx = _grid.Index(20, 2);
+            _grid.Cells[pierIdx].StructureId = "pier";
+            Assert.AreEqual(0.65f, dmg.GetProtectionMultiplier(20, 4), 0.001f);
+
+            int lhIdx = _grid.Index(20, 5);
+            _grid.Cells[lhIdx].StructureId = "lighthouse";
+            Assert.AreEqual(0.65f * 0.60f, dmg.GetProtectionMultiplier(20, 4), 0.001f);
+        }
     }
 }

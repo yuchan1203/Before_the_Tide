@@ -12,21 +12,25 @@ namespace BeforeTheTide.Economy
         public double ShellsPerSec { get; private set; }
         public int SpectatorCount { get; private set; }
         public int SurvivingStructureCount { get; private set; }
+        public int DefenseStreak { get; set; }
+        public int SynergyBonusCount { get; private set; }
 
         private GameDesignDatabase _db;
         private GameState _state;
         private RunState _runState;
         private BeachGrid _grid;
         private Wallet _wallet;
+        private Func<float> _getFeverMult;
         private bool _dirty = true;
 
-        public void Initialize(GameDesignDatabase db, GameState state, RunState runState, BeachGrid grid, Wallet wallet)
+        public void Initialize(GameDesignDatabase db, GameState state, RunState runState, BeachGrid grid, Wallet wallet, Func<float> getFeverMult = null)
         {
             _db = db;
             _state = state;
             _runState = runState;
             _grid = grid;
             _wallet = wallet;
+            _getFeverMult = getFeverMult;
             _grid.OnCellChanged += OnCellChanged;
             _state.OnChanged += MarkDirty;
             Recalculate();
@@ -47,6 +51,7 @@ namespace BeforeTheTide.Economy
 
             double sum = 0.0;
             int standing = 0;
+            int synergies = 0;
             int rumorLv = _state.GetUpgradeLevel("spectator_rumor");
             double globalMult = Math.Pow(1.3, rumorLv);
 
@@ -64,6 +69,20 @@ namespace BeforeTheTide.Economy
                 double cellAppeal = def.AppealBase * Math.Pow(def.AppealGrowth, Mathf.Max(0, cell.StructureLevel - 1));
                 if (cell.HasFlag) cellAppeal *= 1.2;
 
+                // Citadel synergy: tower adjacent to 2+ walls/gates gets +25% appeal!
+                if (cell.StructureId == "tower" && CountAdjacentWallOrGate(cell.X, cell.Y) >= 2)
+                {
+                    cellAppeal *= 1.25;
+                    synergies++;
+                }
+
+                // Gate synergy: adjacent to a sand gate gives +40% appeal!
+                if ((cell.StructureId == "tower" || cell.StructureId == "wall") && HasAdjacentBuilding(cell.X, cell.Y, "sand_gate"))
+                {
+                    cellAppeal *= 1.40;
+                    synergies++;
+                }
+
                 int decorCount = CountAdjacentShellDecor(cell.X, cell.Y);
                 if (decorCount > 0)
                 {
@@ -74,11 +93,52 @@ namespace BeforeTheTide.Economy
             }
 
             SurvivingStructureCount = standing;
+            SynergyBonusCount = synergies;
             TotalAppeal = sum * globalMult;
-            ShellsPerSec = TotalAppeal * _db.Balance.ShellPerAppealSec;
+            double streakMult = 1.0 + Mathf.Clamp(DefenseStreak, 0, 10) * 0.1;
+            ShellsPerSec = TotalAppeal * _db.Balance.ShellPerAppealSec * streakMult;
             SpectatorCount = Mathf.Min(_db.Balance.MaxSpectatorsVisual, Mathf.FloorToInt(Mathf.Sqrt((float)TotalAppeal) * 2f));
             _wallet.ShellRatePerSec = ShellsPerSec;
             _dirty = false;
+        }
+
+        public bool HasCitadelSynergy(int x, int y)
+        {
+            if (!_grid.InBounds(x, y)) return false;
+            ref Cell c = ref _grid.Cells[_grid.Index(x, y)];
+            if (c.StructureId == "tower" && CountAdjacentWallOrGate(x, y) >= 2) return true;
+            if ((c.StructureId == "tower" || c.StructureId == "wall") && HasAdjacentBuilding(x, y, "sand_gate")) return true;
+            return false;
+        }
+
+        private int CountAdjacentWallOrGate(int x, int y)
+        {
+            int count = 0;
+            int[] dx = { 1, -1, 0, 0 };
+            int[] dy = { 0, 0, 1, -1 };
+            for (int d = 0; d < 4; d++)
+            {
+                int nx = x + dx[d];
+                int ny = y + dy[d];
+                if (!_grid.InBounds(nx, ny)) continue;
+                string id = _grid.Cells[_grid.Index(nx, ny)].StructureId;
+                if (id == "wall" || id == "sand_gate" || id == "seawall") count++;
+            }
+            return count;
+        }
+
+        private bool HasAdjacentBuilding(int x, int y, string targetId)
+        {
+            int[] dx = { 1, -1, 0, 0 };
+            int[] dy = { 0, 0, 1, -1 };
+            for (int d = 0; d < 4; d++)
+            {
+                int nx = x + dx[d];
+                int ny = y + dy[d];
+                if (!_grid.InBounds(nx, ny)) continue;
+                if (_grid.Cells[_grid.Index(nx, ny)].StructureId == targetId) return true;
+            }
+            return false;
         }
 
         private int CountAdjacentShellDecor(int x, int y)
@@ -108,7 +168,8 @@ namespace BeforeTheTide.Economy
 
             if (ShellsPerSec > 0.0)
             {
-                _wallet.AddShells(ShellsPerSec * Time.deltaTime, false);
+                float feverMult = _getFeverMult != null ? _getFeverMult() : 1f;
+                _wallet.AddShells(ShellsPerSec * feverMult * Time.deltaTime, false);
             }
         }
     }

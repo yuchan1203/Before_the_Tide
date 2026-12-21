@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61efdfeededdc144a8ddad289decaa3a, type: 3}
+  m_Name: lucky_bottle
+  m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.UpgradeDefSO
+  Data:
+    Id: lucky_bottle
+    Branch: 2
+    DisplayName: "\uD589\uC6B4\uC758 \uC720\uB9AC\uBCD1"
+    Description: "\uD30C\uB3C4 \uD45C\uB958\uBCD1 \uD655\uB960\xB7\uBCF4\uC0C1 +"
+    BaseCost: 6
+    CostGrowth: 1.9
+    FixedCosts: 
+    MaxLevel: 5
+    MinTide: 1
+    RequiresUpgradeId: 
+    RequiresBeachLevel: 0
+    RequiresTowerFloor: 0
+    RequiresLighthouseBuilt: 0
+    EffectType: 13
+    EffectValue: 1
+    TargetId: 

@@ -20,6 +20,7 @@ namespace BeforeTheTide.Economy
         private int _comboCount;
 
         public event Action<int, int, int> OnShellPicked; // idx, amount, combo
+        public event Action<int, int, int> OnBottlePicked; // idx, seaGlass, bonusShells
 
         public ShellDrops(GameDesignDatabase db, GameState state, BeachGrid grid, Wallet wallet)
         {
@@ -35,17 +36,19 @@ namespace BeforeTheTide.Economy
             {
                 _grid.Cells[i].HasShellDrop = false;
                 _grid.Cells[i].ShellDropAmount = 0;
+                _grid.Cells[i].IsDriftBottle = false;
+                _grid.Cells[i].BottleGlassAmount = 0;
             }
             _grid.IsTerrainDirty = true;
         }
 
-        public int SpawnFromWave(FloodSolver solver, float waveVolume)
+        public int SpawnFromWave(FloodSolver solver, float waveVolume, float bonusMultiplier = 1f)
         {
             ClearAll();
             if (solver == null || solver.FloodedCount <= 0) return 0;
 
             int shellEyeLv = _state.GetUpgradeLevel("shell_eye");
-            int rawCount = Mathf.FloorToInt((waveVolume / _db.Balance.WaveShellVolumeDivisor) * (1f + 0.5f * shellEyeLv));
+            int rawCount = Mathf.FloorToInt((waveVolume / _db.Balance.WaveShellVolumeDivisor) * (1f + 0.5f * shellEyeLv) * bonusMultiplier);
             rawCount = Mathf.Max(1, rawCount);
 
             _candidateCells.Clear();
@@ -73,8 +76,24 @@ namespace BeforeTheTide.Economy
                 int idx = _candidateCells[i];
                 _grid.Cells[idx].HasShellDrop = true;
                 _grid.Cells[idx].ShellDropAmount = perDrop + (i < remainder ? 1 : 0);
+                _grid.Cells[idx].IsDriftBottle = false;
+                _grid.Cells[idx].BottleGlassAmount = 0;
                 _grid.NotifyCellChanged(idx);
             }
+
+            // Chance to wash ashore a shiny drift bottle containing permanent sea glass!
+            int luckyLv = _state.GetUpgradeLevel("lucky_bottle");
+            float bottleChance = Mathf.Clamp01(_db.Balance.BaseDriftBottleChance + luckyLv * 0.14f);
+            if (_candidateCells.Count > 0 && UnityEngine.Random.value <= bottleChance)
+            {
+                int bIdx = _candidateCells[0];
+                _grid.Cells[bIdx].HasShellDrop = true;
+                _grid.Cells[bIdx].IsDriftBottle = true;
+                _grid.Cells[bIdx].BottleGlassAmount = 1 + Mathf.Min(4, luckyLv + (bonusMultiplier > 1.2f ? 1 : 0));
+                _grid.Cells[bIdx].ShellDropAmount = Mathf.Max(3, perDrop * 2);
+                _grid.NotifyCellChanged(bIdx);
+            }
+
             return rawCount;
         }
 
@@ -85,17 +104,33 @@ namespace BeforeTheTide.Economy
             ref Cell cell = ref _grid.Cells[idx];
             if (!cell.HasShellDrop) return false;
 
+            bool isBottle = cell.IsDriftBottle;
+            int glassAmt = cell.BottleGlassAmount;
             int amount = cell.ShellDropAmount;
+
             cell.HasShellDrop = false;
             cell.ShellDropAmount = 0;
+            cell.IsDriftBottle = false;
+            cell.BottleGlassAmount = 0;
 
             if (Time.unscaledTime - _lastPickupTime < 1.8f) _comboCount++;
             else _comboCount = 1;
             _lastPickupTime = Time.unscaledTime;
 
-            _wallet.AddShells(amount, true);
-            _grid.NotifyCellChanged(idx);
-            OnShellPicked?.Invoke(idx, amount, _comboCount);
+            if (isBottle)
+            {
+                _state.SeaGlass += glassAmt;
+                _state.NotifyChanged();
+                _wallet.AddShells(amount, true);
+                _grid.NotifyCellChanged(idx);
+                OnBottlePicked?.Invoke(idx, glassAmt, amount);
+            }
+            else
+            {
+                _wallet.AddShells(amount, true);
+                _grid.NotifyCellChanged(idx);
+                OnShellPicked?.Invoke(idx, amount, _comboCount);
+            }
             return true;
         }
     }

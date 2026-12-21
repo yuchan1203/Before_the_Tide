@@ -70,7 +70,8 @@ namespace BeforeTheTide.Water
 
                 if (damage > 0f)
                 {
-                    ApplyDamageToCell(i, damage);
+                    float reduction = GetProtectionMultiplier(cell.X, cell.Y);
+                    ApplyDamageToCell(i, damage * reduction);
                 }
 
                 // One-wave temporary sandbags disappear after taking wave impact
@@ -127,6 +128,41 @@ namespace BeforeTheTide.Water
             }
             _grid.NotifyCellChanged(idx);
             OnStructureCollapsed?.Invoke(idx, oldId);
+        }
+
+        /// <summary>
+        /// Wooden piers protect the 3 cells directly behind them (-35% damage),
+        /// and lighthouses grant a protective aura (-40% damage within radius 4).
+        /// </summary>
+        public float GetProtectionMultiplier(int x, int y)
+        {
+            float mult = 1f;
+            bool hasPierShield = false;
+            bool hasLighthouseAura = false;
+
+            for (int i = 0; i < _grid.CellCount; i++)
+            {
+                ref Cell c = ref _grid.Cells[i];
+                if (!c.HasStructure) continue;
+                if (!hasPierShield && c.StructureId == "pier")
+                {
+                    int dy = y - c.Y;
+                    int dx = Mathf.Abs(x - c.X);
+                    if (dy >= 1 && dy <= 3 && dx <= 1)
+                        hasPierShield = true;
+                }
+                else if (!hasLighthouseAura && c.StructureId == "lighthouse")
+                {
+                    int d = Mathf.Abs(x - c.X) + Mathf.Abs(y - c.Y);
+                    if (d <= 4)
+                        hasLighthouseAura = true;
+                }
+                if (hasPierShield && hasLighthouseAura) break;
+            }
+
+            if (hasPierShield) mult *= 0.65f;
+            if (hasLighthouseAura) mult *= 0.60f;
+            return mult;
         }
     }
 }

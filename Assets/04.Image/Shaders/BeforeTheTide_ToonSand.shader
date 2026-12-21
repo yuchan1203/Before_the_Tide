@@ -2,12 +2,17 @@ Shader "BeforeTheTide/ToonSand"
 {
     Properties
     {
+        [MainTexture] _BaseMap("Base Map", 2D) = "white" {}
         [MainColor] _BaseColor("Base Color", Color) = (1, 1, 1, 1)
+        _UseBaseMap("Use Base Map", Float) = 0.0
+        _UseVertexColor("Use Vertex Color", Float) = 1.0
         _ShadowTint("Shadow Tint", Color) = (0.72, 0.57, 0.38, 1)
-        _StripeStrength("Stripe Strength", Range(0, 0.2)) = 0.045
-        _TopBoost("Top Surface Boost", Range(0, 0.25)) = 0.08
-        _ShadowThreshold("Shadow Threshold", Range(-0.5, 0.5)) = 0.12
-        _ShadowSmoothness("Shadow Smoothness", Range(0.01, 0.3)) = 0.08
+        _StripeStrength("Stripe Strength", Range(0, 0.2)) = 0.03
+        _TopBoost("Top Surface Boost", Range(0, 0.25)) = 0.07
+        _RimColor("Rim Color", Color) = (1.0, 0.96, 0.85, 1)
+        _RimStrength("Rim Strength", Range(0, 0.5)) = 0.14
+        _ShadowThreshold("Shadow Threshold", Range(-0.5, 0.5)) = 0.10
+        _ShadowSmoothness("Shadow Smoothness", Range(0.01, 0.3)) = 0.09
         [HDR] _EmissionColor("Emission Color", Color) = (0, 0, 0, 0)
     }
 
@@ -41,11 +46,19 @@ Shader "BeforeTheTide/ToonSand"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
+            TEXTURE2D(_BaseMap);
+            SAMPLER(sampler_BaseMap);
+
             CBUFFER_START(UnityPerMaterial)
+                float4 _BaseMap_ST;
                 half4 _BaseColor;
+                half _UseBaseMap;
+                half _UseVertexColor;
                 half4 _ShadowTint;
                 half _StripeStrength;
                 half _TopBoost;
+                half4 _RimColor;
+                half _RimStrength;
                 half _ShadowThreshold;
                 half _ShadowSmoothness;
                 half4 _EmissionColor;
@@ -55,6 +68,7 @@ Shader "BeforeTheTide/ToonSand"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
                 half4 color : COLOR;
             };
 
@@ -63,8 +77,9 @@ Shader "BeforeTheTide/ToonSand"
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 half3 normalWS : TEXCOORD1;
+                float2 uv : TEXCOORD2;
                 half4 color : COLOR;
-                half fogFactor : TEXCOORD2;
+                half fogFactor : TEXCOORD3;
             };
 
             Varyings vert(Attributes input)
@@ -76,6 +91,7 @@ Shader "BeforeTheTide/ToonSand"
                 output.positionCS = posInputs.positionCS;
                 output.positionWS = posInputs.positionWS;
                 output.normalWS = normInputs.normalWS;
+                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 output.color = input.color;
                 output.fogFactor = ComputeFogFactor(posInputs.positionCS.z);
                 return output;
@@ -84,34 +100,46 @@ Shader "BeforeTheTide/ToonSand"
             half4 frag(Varyings input) : SV_Target
             {
                 half3 normalWS = normalize(input.normalWS);
-                // Color32 vertex colors are authored in sRGB; convert to linear for accurate palette warmth
-                #ifdef UNITY_COLORSPACE_GAMMA
-                    half3 albedo = input.color.rgb * _BaseColor.rgb;
-                #else
-                    half3 albedo = pow(max(input.color.rgb, 0.0001h), 2.2h) * _BaseColor.rgb;
-                #endif
+                half3 viewDirWS = normalize(GetWorldSpaceViewDir(input.positionWS));
 
-                // Subtle bucket-mold horizontal stripes on vertical sides
-                half sideMask = 1.0h - smoothstep(0.55h, 0.8h, abs(normalWS.y));
-                half stripe = sin(input.positionWS.y * 42.0h) * (_StripeStrength * 0.65h) * sideMask;
+                half3 albedo = _BaseColor.rgb;
+                if (_UseVertexColor > 0.5h)
+                {
+                    #ifdef UNITY_COLORSPACE_GAMMA
+                        albedo *= input.color.rgb;
+                    #else
+                        albedo *= pow(max(input.color.rgb, 0.0001h), 2.2h);
+                    #endif
+                }
+                if (_UseBaseMap > 0.5h)
+                {
+                    half4 texCol = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
+                    albedo *= texCol.rgb;
+                }
+
+                // Subtle bucket-mold horizontal stripes on sculpted sand vertical faces
+                half sideMask = 1.0h - smoothstep(0.55h, 0.80h, abs(normalWS.y));
+                half stripe = sin(input.positionWS.y * 38.0h) * (_StripeStrength * 0.55h) * sideMask;
                 albedo = saturate(albedo + stripe);
 
-                // Gentle top boost for readability
-                half topMask = smoothstep(0.5h, 0.9h, normalWS.y);
-                albedo = saturate(albedo * (1.0h + topMask * (_TopBoost * 0.6h)));
+                // Warm top boost for readability
+                half topMask = smoothstep(0.55h, 0.90h, normalWS.y);
+                albedo = saturate(albedo * (1.0h + topMask * (_TopBoost * 0.75h)));
 
-                // Main directional light with shadows (clamped so sand never blows out to white)
+                // Main directional light with soft 2-step coastal toon shading
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
                 half ndl = dot(normalWS, mainLight.direction);
                 half lightTerm = ndl * mainLight.shadowAttenuation;
                 half toonBand = smoothstep(_ShadowThreshold - _ShadowSmoothness, _ShadowThreshold + _ShadowSmoothness, lightTerm);
 
-                half3 lightTint = lerp(half3(1.0h, 1.0h, 1.0h), normalize(max(mainLight.color, 0.001h)) * 1.65h, 0.35h);
-                half3 litColor = albedo * lightTint * 0.96h;
-                half3 shadowColor = lerp(albedo * 0.56h, albedo * _ShadowTint.rgb * 0.90h, 0.45h);
+                half3 lightTint = lerp(half3(1.0h, 1.0h, 1.0h), normalize(max(mainLight.color, 0.001h)) * 1.68h, 0.38h);
+                half3 litColor = albedo * lightTint * 1.02h;
+                half3 shadowColor = lerp(albedo * 0.56h, albedo * _ShadowTint.rgb * 0.96h, 0.45h);
 
-                half3 color = lerp(shadowColor, litColor, toonBand) + _EmissionColor.rgb;
+                // Subtle warm coastal rim light
+                half rim = pow(1.0h - saturate(dot(normalWS, viewDirWS)), 3.2h) * _RimStrength * (0.35h + 0.65h * toonBand);
+                half3 color = lerp(shadowColor, litColor, toonBand) + _RimColor.rgb * rim + _EmissionColor.rgb;
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1.0h);
             }

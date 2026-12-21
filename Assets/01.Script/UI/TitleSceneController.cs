@@ -13,6 +13,7 @@ namespace BeforeTheTide.UI
     {
         public TMP_FontAsset DefaultFont;
         public DesignDatabaseSO DatabaseAsset;
+        public VisualAssetCatalogSO VisualCatalog;
         public SupabaseConfigSO SupabaseConfig;
         public Material ToonSandMaterial;
         public Material OceanWaterMaterial;
@@ -23,15 +24,14 @@ namespace BeforeTheTide.UI
         private TMP_InputField _emailInput;
         private TMP_InputField _passwordInput;
         private TextMeshProUGUI _statusText;
-        private Button _loginBtn;
-        private Button _signUpBtn;
-        private Button _guestBtn;
         private AudioManager _audio;
+        private Transform _sailBoat;
         private bool _busy;
 
         private void Start()
         {
             SessionContext.EnsureInitialized(SupabaseConfig, DatabaseAsset);
+            UiBuilderHelper.ActiveCatalog = VisualCatalog;
 
             _audio = FindAnyObjectByType<AudioManager>();
             if (_audio == null)
@@ -39,6 +39,7 @@ namespace BeforeTheTide.UI
                 var ao = new GameObject("AudioManager");
                 _audio = ao.AddComponent<AudioManager>();
             }
+            _audio.SetCatalog(VisualCatalog);
 
             BuildDiorama();
             BuildUi();
@@ -47,39 +48,74 @@ namespace BeforeTheTide.UI
         private void BuildDiorama()
         {
             if (DioramaRoot == null) return;
-            // Friendly low-poly title sandcastle vignette
-            var sand = ProceduralMeshFactory.CreatePart("Island", PrimitiveType.Cylinder, DioramaRoot, new Vector3(0f, -0.3f, 0f), new Vector3(6.8f, 0.35f, 5.2f), ProceduralMeshFactory.DrySand, ToonSandMaterial);
-            sand.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-            var tower = ProceduralMeshFactory.BuildStructureVisual("tower", 3, true, true, false, ToonSandMaterial);
-            tower.transform.SetParent(DioramaRoot, false);
-            tower.transform.localPosition = new Vector3(0f, 0.05f, 0.3f);
+            var island = ProceduralMeshFactory.CreatePart("Island", PrimitiveType.Cylinder, DioramaRoot, new Vector3(0f, -0.32f, 0.2f), new Vector3(8.2f, 0.36f, 6.2f), ProceduralMeshFactory.DrySand, ToonSandMaterial);
+            island.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-            var wallL = ProceduralMeshFactory.BuildStructureVisual("wall", 1, false, false, false, ToonSandMaterial);
-            wallL.transform.SetParent(DioramaRoot, false);
-            wallL.transform.localPosition = new Vector3(-1.15f, 0.05f, -0.25f);
+            if (VisualCatalog != null && VisualCatalog.TowerBasePrefab != null)
+            {
+                // Hero 3-story sculpted sandcastle with gate, walls, lighthouse, palms & parasol!
+                var tRoot = new GameObject("HeroTower");
+                tRoot.transform.SetParent(DioramaRoot, false);
+                tRoot.transform.localPosition = new Vector3(0f, 0.04f, 0.35f);
+                Spawn(VisualCatalog.TowerBasePrefab, tRoot.transform, new Vector3(0, 0f, 0), 0, 1.15f, VisualCatalog.SculptedSandGoldMat);
+                Spawn(VisualCatalog.TowerMidWindowPrefab, tRoot.transform, new Vector3(0, 0.64f, 0), 0, 1.08f, VisualCatalog.SculptedSandGoldMat);
+                Spawn(VisualCatalog.TowerMidPrefab, tRoot.transform, new Vector3(0, 1.16f, 0), 0, 1.02f, VisualCatalog.SculptedSandGoldMat);
+                Spawn(VisualCatalog.TowerTopPrefab, tRoot.transform, new Vector3(0, 1.66f, 0), 0, 1.04f, VisualCatalog.SculptedSandGoldMat);
+                Spawn(VisualCatalog.TowerRoofPrefab, tRoot.transform, new Vector3(0, 1.94f, 0), 0, 0.96f, null);
+                Spawn(VisualCatalog.FlagPrefab, tRoot.transform, new Vector3(0, 2.40f, 0), 0, 0.88f, null);
 
-            var wallR = ProceduralMeshFactory.BuildStructureVisual("wall", 1, false, false, false, ToonSandMaterial);
-            wallR.transform.SetParent(DioramaRoot, false);
-            wallR.transform.localPosition = new Vector3(1.15f, 0.05f, -0.25f);
+                Spawn(VisualCatalog.GatePrefab, DioramaRoot, new Vector3(0f, 0.04f, -0.78f), 0f, 1.1f, VisualCatalog.SculptedSandWetMat);
+                Spawn(VisualCatalog.WallStraightPrefab, DioramaRoot, new Vector3(-1.0f, 0.04f, -0.78f), 0f, 1.05f, VisualCatalog.SculptedSandWetMat);
+                Spawn(VisualCatalog.WallStraightPrefab, DioramaRoot, new Vector3(1.0f, 0.04f, -0.78f), 0f, 1.05f, VisualCatalog.SculptedSandWetMat);
+                Spawn(VisualCatalog.WallCornerPrefab, DioramaRoot, new Vector3(-1.9f, 0.04f, -0.78f), 270f, 1.05f, VisualCatalog.SculptedSandWetMat);
+                Spawn(VisualCatalog.WallCornerPrefab, DioramaRoot, new Vector3(1.9f, 0.04f, -0.78f), 180f, 1.05f, VisualCatalog.SculptedSandWetMat);
 
-            var props = ProceduralMeshFactory.BuildBeachProps(ToonSandMaterial);
-            props.transform.SetParent(DioramaRoot, false);
-            props.transform.localPosition = new Vector3(-1.5f, 0.05f, -1.1f);
+                Spawn(VisualCatalog.LighthousePrefab, DioramaRoot, new Vector3(2.45f, 0.04f, 1.05f), -20f, 0.78f, null);
+                Spawn(VisualCatalog.BeachCampPrefab, DioramaRoot, new Vector3(-2.35f, 0.04f, 0.75f), 25f, 1.1f, null);
+                Spawn(VisualCatalog.PalmTallPrefab, DioramaRoot, new Vector3(-3.0f, 0.04f, 1.65f), 15f, 0.82f, null);
+                Spawn(VisualCatalog.PalmBendPrefab, DioramaRoot, new Vector3(3.15f, 0.04f, 0.2f), -130f, 0.72f, null);
+                Spawn(VisualCatalog.BucketPropPrefab, DioramaRoot, new Vector3(-1.35f, 0.04f, -1.65f), 22f, 1.15f, null);
+                Spawn(VisualCatalog.ShovelPropPrefab, DioramaRoot, new Vector3(1.35f, 0.04f, -1.55f), -32f, 1.0f, null);
+                Spawn(VisualCatalog.TreasureDecorPrefab, DioramaRoot, new Vector3(-0.75f, 0.04f, -1.55f), 18f, 0.9f, null);
+                Spawn(VisualCatalog.RockSmallPrefab, DioramaRoot, new Vector3(2.8f, 0.04f, -0.95f), 40f, 0.9f, null);
 
-            var lh = ProceduralMeshFactory.BuildStructureVisual("lighthouse", 1, false, false, false, ToonSandMaterial);
-            lh.transform.SetParent(DioramaRoot, false);
-            lh.transform.localPosition = new Vector3(2.0f, 0.05f, 1.0f);
-            lh.transform.localScale = Vector3.one * 0.72f;
+                if (VisualCatalog.BoatPrefabs != null && VisualCatalog.BoatPrefabs.Length > 0)
+                {
+                    var b = Instantiate(VisualCatalog.BoatPrefabs[0], DioramaRoot);
+                    b.transform.localPosition = new Vector3(-4.8f, -0.15f, -1.8f);
+                    b.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                    _sailBoat = b.transform;
+                }
+            }
 
             var water = GameObject.CreatePrimitive(PrimitiveType.Plane);
             water.name = "TitleOcean";
             var col = water.GetComponent<Collider>();
             if (col != null) Destroy(col);
             water.transform.SetParent(DioramaRoot, false);
-            water.transform.localPosition = new Vector3(0f, -0.18f, -1.5f);
-            water.transform.localScale = new Vector3(8f, 1f, 6f);
+            water.transform.localPosition = new Vector3(0f, -0.18f, -1.0f);
+            water.transform.localScale = new Vector3(9f, 1f, 7f);
             if (OceanWaterMaterial != null) water.GetComponent<MeshRenderer>().sharedMaterial = OceanWaterMaterial;
+        }
+
+        private static void Spawn(GameObject prefab, Transform parent, Vector3 pos, float yaw, float scale, Material overrideMat)
+        {
+            if (prefab == null) return;
+            var go = Instantiate(prefab, parent);
+            go.transform.localPosition = pos;
+            go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            go.transform.localScale = Vector3.one * scale;
+            if (overrideMat != null)
+            {
+                var rends = go.GetComponentsInChildren<Renderer>(true);
+                for (int i = 0; i < rends.Length; i++)
+                {
+                    var arr = new Material[rends[i].sharedMaterials.Length];
+                    for (int m = 0; m < arr.Length; m++) arr[m] = overrideMat;
+                    rends[i].sharedMaterials = arr;
+                }
+            }
         }
 
         private void BuildUi()
@@ -87,15 +123,13 @@ namespace BeforeTheTide.UI
             var canvas = UiBuilderHelper.CreateMainCanvas("TitleCanvas");
             var root = canvas.transform;
 
-            // Title Banner
-            var titleBox = UiBuilderHelper.CreatePanel("TitleBox", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-360f, -195f), new Vector2(360f, -45f), new Color(0.98f, 0.95f, 0.88f, 0.88f), true);
-            var title = UiBuilderHelper.CreateText("GameTitle", titleBox, "밀물 전에", DefaultFont, 62f, UiBuilderHelper.NavyInk);
-            UiBuilderHelper.SetRect(title.rectTransform, new Vector2(0, 0.35f), new Vector2(1, 1), Vector2.zero, Vector2.zero);
+            var titleBox = UiBuilderHelper.CreatePanel("TitleBox", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-360f, -195f), new Vector2(360f, -40f), UiBuilderHelper.CreamBg, true);
+            var title = UiBuilderHelper.CreateText("GameTitle", titleBox, "밀물 전에", DefaultFont, 64f, UiBuilderHelper.NavyInk);
+            UiBuilderHelper.SetRect(title.rectTransform, new Vector2(0, 0.36f), new Vector2(1, 1), Vector2.zero, Vector2.zero);
 
-            var sub = UiBuilderHelper.CreateText("Subtitle", titleBox, "Before the Tide - 파도가 오기 전에 모래성을 쌓아요", DefaultFont, 21f, UiBuilderHelper.MutedInk);
-            UiBuilderHelper.SetRect(sub.rectTransform, new Vector2(0, 0.04f), new Vector2(1, 0.38f), Vector2.zero, Vector2.zero);
+            var sub = UiBuilderHelper.CreateText("Subtitle", titleBox, "Before the Tide - 파도가 오기 전에 모래성 왕국을 쌓아요", DefaultFont, 21f, UiBuilderHelper.MutedInk);
+            UiBuilderHelper.SetRect(sub.rectTransform, new Vector2(0, 0.06f), new Vector2(1, 0.40f), Vector2.zero, Vector2.zero);
 
-            // Stage 1: Click to start (unlocks WebGL audio)
             _startStage = new GameObject("StartStage", typeof(RectTransform));
             _startStage.transform.SetParent(root, false);
             var sRt = _startStage.GetComponent<RectTransform>();
@@ -104,47 +138,46 @@ namespace BeforeTheTide.UI
             sRt.offsetMin = Vector2.zero;
             sRt.offsetMax = Vector2.zero;
 
-            var startBtn = UiBuilderHelper.CreateButton("StartButton", _startStage.transform, "클릭해서 시작", DefaultFont, 30f, UiBuilderHelper.BucketRed, Color.white, () =>
+            var startBtn = UiBuilderHelper.CreateButton("StartButton", _startStage.transform, "클릭해서 시작", DefaultFont, 32f, UiBuilderHelper.BucketRed, Color.white, () =>
             {
                 _audio?.UnlockAndStartAmbience();
-                _audio?.PlayUiClick();
+                _audio?.PlayConfirm();
                 _startStage.SetActive(false);
                 _loginPanel.SetActive(true);
             });
-            UiBuilderHelper.SetRect(startBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 110f), new Vector2(320f, 76f));
+            UiBuilderHelper.SetRect(startBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 96f), new Vector2(330f, 80f));
 
-            // Stage 2: Login / Guest Panel
-            _loginPanel = UiBuilderHelper.CreatePanel("LoginPanel", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-240f, -195f), new Vector2(240f, 115f), UiBuilderHelper.CreamBg, true).gameObject;
+            _loginPanel = UiBuilderHelper.CreatePanel("LoginPanel", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-245f, -200f), new Vector2(245f, 118f), UiBuilderHelper.CreamSolid, true).gameObject;
             var lp = _loginPanel.transform;
 
-            var lTitle = UiBuilderHelper.CreateText("LoginTitle", lp, "바닷가 입장하기", DefaultFont, 26f, UiBuilderHelper.NavyInk);
-            UiBuilderHelper.SetRect(lTitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -32f), new Vector2(400f, 40f));
+            var lTitle = UiBuilderHelper.CreateText("LoginTitle", lp, "바닷가 입장하기", DefaultFont, 27f, UiBuilderHelper.NavyInk);
+            UiBuilderHelper.SetRect(lTitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -34f), new Vector2(400f, 40f));
 
             bool hasServer = SupabaseConfig != null && SupabaseConfig.IsConfigured;
             var modeLabel = UiBuilderHelper.CreateText("ModeLabel", lp, hasServer ? "서버 연동 활성 (Supabase)" : "로컬 저장 모드 (게스트 바로 가능)", DefaultFont, 17f, UiBuilderHelper.MutedInk);
-            UiBuilderHelper.SetRect(modeLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -64f), new Vector2(420f, 26f));
+            UiBuilderHelper.SetRect(modeLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -66f), new Vector2(420f, 26f));
 
             _emailInput = UiBuilderHelper.CreateInputField("EmailInput", lp, "email@example.com", DefaultFont, false);
-            UiBuilderHelper.SetRect(_emailInput.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -108f), new Vector2(380f, 42f));
+            UiBuilderHelper.SetRect(_emailInput.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(380f, 44f));
 
             _passwordInput = UiBuilderHelper.CreateInputField("PasswordInput", lp, "비밀번호 (영문/숫자)", DefaultFont, true);
-            UiBuilderHelper.SetRect(_passwordInput.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -158f), new Vector2(380f, 42f));
+            UiBuilderHelper.SetRect(_passwordInput.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -162f), new Vector2(380f, 44f));
 
-            _loginBtn = UiBuilderHelper.CreateButton("LoginBtn", lp, "로그인", DefaultFont, 21f, UiBuilderHelper.DeepOcean, Color.white, () => _ = HandleAuth(false));
-            UiBuilderHelper.SetRect(_loginBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-98f, -214f), new Vector2(182f, 46f));
+            var loginBtn = UiBuilderHelper.CreateButton("LoginBtn", lp, "로그인", DefaultFont, 21f, UiBuilderHelper.DeepOcean, Color.white, () => _ = HandleAuth(false));
+            UiBuilderHelper.SetRect(loginBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-98f, -218f), new Vector2(182f, 48f));
 
-            _signUpBtn = UiBuilderHelper.CreateButton("SignUpBtn", lp, "회원가입", DefaultFont, 21f, UiBuilderHelper.WaterTeal, UiBuilderHelper.NavyInk, () => _ = HandleAuth(true));
-            UiBuilderHelper.SetRect(_signUpBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(98f, -214f), new Vector2(182f, 46f));
+            var signUpBtn = UiBuilderHelper.CreateButton("SignUpBtn", lp, "회원가입", DefaultFont, 21f, UiBuilderHelper.GoodGreen, Color.white, () => _ = HandleAuth(true));
+            UiBuilderHelper.SetRect(signUpBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(98f, -218f), new Vector2(182f, 48f));
 
-            _guestBtn = UiBuilderHelper.CreateButton("GuestBtn", lp, "게스트로 바로 시작", DefaultFont, 22f, UiBuilderHelper.BucketRed, Color.white, () => _ = HandleGuest());
-            UiBuilderHelper.SetRect(_guestBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 42f), new Vector2(380f, 48f));
+            var guestBtn = UiBuilderHelper.CreateButton("GuestBtn", lp, "게스트로 바로 시작", DefaultFont, 22f, UiBuilderHelper.BucketRed, Color.white, () => _ = HandleGuest());
+            UiBuilderHelper.SetRect(guestBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 44f), new Vector2(380f, 50f));
 
             _statusText = UiBuilderHelper.CreateText("Status", lp, "", DefaultFont, 16f, UiBuilderHelper.BucketRed);
             UiBuilderHelper.SetRect(_statusText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(440f, 24f));
 
             _loginPanel.SetActive(false);
 
-            var ver = UiBuilderHelper.CreateText("Footer", root, "Unity 6 | WebGL2 / PC | 12판 3시간 인크리멘탈 초안", DefaultFont, 16f, new Color(1f, 1f, 1f, 0.85f), TextAlignmentOptions.BottomRight);
+            var ver = UiBuilderHelper.CreateText("Footer", root, "Unity 6 | WebGL2 / PC | Kenney + Beach Low Poly", DefaultFont, 16f, new Color(1f, 1f, 1f, 0.9f), TextAlignmentOptions.BottomRight);
             UiBuilderHelper.SetRect(ver.rectTransform, new Vector2(0.5f, 0f), new Vector2(1f, 0.08f), new Vector2(-18f, 12f), new Vector2(-20f, 0f));
         }
 
@@ -167,7 +200,6 @@ namespace BeforeTheTide.UI
                 _busy = false;
                 return;
             }
-
             await EnterGameScene();
         }
 
@@ -178,7 +210,6 @@ namespace BeforeTheTide.UI
             _statusText.color = UiBuilderHelper.MutedInk;
             _statusText.text = "해변으로 이동 중...";
             _audio?.PlayUiClick();
-
             await SessionContext.Auth.SignInGuestAsync();
             await EnterGameScene();
         }
@@ -194,8 +225,11 @@ namespace BeforeTheTide.UI
         private void Update()
         {
             if (DioramaRoot != null)
+                DioramaRoot.rotation = Quaternion.Euler(0f, Mathf.Sin(Time.time * 0.22f) * 14f, 0f);
+            if (_sailBoat != null)
             {
-                DioramaRoot.rotation = Quaternion.Euler(0f, Mathf.Sin(Time.time * 0.25f) * 14f, 0f);
+                float t = Mathf.Repeat(Time.time * 0.08f, 1f);
+                _sailBoat.localPosition = new Vector3(Mathf.Lerp(-6.5f, 6.5f, t), -0.15f + Mathf.Sin(Time.time * 2.2f) * 0.05f, -2.1f);
             }
         }
     }

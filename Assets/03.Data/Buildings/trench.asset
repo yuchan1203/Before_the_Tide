@@ -32,9 +32,11 @@ MonoBehaviour:
     IsFlagAttachment: 0
     IsShellDecor: 0
     IsDrain: 0
+    IsGate: 0
+    IsPier: 0
     IsStackable: 1
     UnlockTide: 2
     UnlockUpgradeId: 
     RoleSummary: "\uD30C\uB3C4 \uBB3C \uD761\uC218(+8 \uBAA8\uB798)"
     TintHex: '#9C7B52'
-    HotkeyLabel: 7
+    HotkeyLabel: 8

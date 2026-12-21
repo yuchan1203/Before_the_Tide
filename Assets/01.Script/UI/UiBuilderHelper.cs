@@ -1,3 +1,4 @@
+using BeforeTheTide.Data;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -6,9 +7,11 @@ namespace BeforeTheTide.UI
 {
     public static class UiBuilderHelper
     {
-        public static readonly Color CreamBg = Hex("#FAF3E0", 0.94f);
-        public static readonly Color CreamSolid = Hex("#FAF3E0", 1f);
-        public static readonly Color SandPanel = Hex("#EFE1C2", 0.95f);
+        public static VisualAssetCatalogSO ActiveCatalog;
+
+        public static readonly Color CreamBg = Hex("#FFF4DC", 0.96f);
+        public static readonly Color CreamSolid = Hex("#FFF6E4", 1f);
+        public static readonly Color SandPanel = Hex("#F7E6C4", 0.98f);
         public static readonly Color SandBorder = Hex("#C8A26E", 1f);
         public static readonly Color NavyInk = Hex("#1F364D", 1f);
         public static readonly Color MutedInk = Hex("#526576", 1f);
@@ -40,7 +43,7 @@ namespace BeforeTheTide.UI
             return canvas;
         }
 
-        public static RectTransform CreatePanel(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, Color bgColor, bool withOutline = true)
+        public static RectTransform CreatePanel(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, Color bgColor, bool withSprite = true)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
@@ -51,13 +54,15 @@ namespace BeforeTheTide.UI
             rt.offsetMax = offsetMax;
 
             var img = go.GetComponent<Image>();
-            img.color = bgColor;
-
-            if (withOutline)
+            if (withSprite && ActiveCatalog != null && ActiveCatalog.UiPanelCream != null)
             {
-                var outline = go.AddComponent<Outline>();
-                outline.effectColor = SandBorder;
-                outline.effectDistance = new Vector2(2f, -2f);
+                img.sprite = ActiveCatalog.UiPanelCream;
+                img.type = Image.Type.Sliced;
+                img.color = bgColor;
+            }
+            else
+            {
+                img.color = bgColor;
             }
             return rt;
         }
@@ -83,42 +88,61 @@ namespace BeforeTheTide.UI
             return tmp;
         }
 
-        public static Button CreateButton(string name, Transform parent, string label, TMP_FontAsset font, float fontSize, Color bgColor, Color textColor, UnityEngine.Events.UnityAction onClick)
+        public static Button CreateButton(string name, Transform parent, string label, TMP_FontAsset font, float fontSize, Color bgColor, Color textColor, UnityEngine.Events.UnityAction onClick, Sprite overrideSprite = null)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(Outline));
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(parent, false);
             var img = go.GetComponent<Image>();
-            img.color = bgColor;
 
-            var outline = go.GetComponent<Outline>();
-            outline.effectColor = new Color(0.35f, 0.25f, 0.14f, 0.45f);
-            outline.effectDistance = new Vector2(1.5f, -1.5f);
+            Sprite chosen = overrideSprite != null ? overrideSprite : PickButtonSprite(bgColor);
+            if (chosen != null)
+            {
+                img.sprite = chosen;
+                img.type = Image.Type.Sliced;
+                img.color = Color.white;
+            }
+            else
+            {
+                img.color = bgColor;
+            }
 
             var btn = go.GetComponent<Button>();
             var cb = btn.colors;
             cb.normalColor = Color.white;
-            cb.highlightedColor = new Color(1f, 0.98f, 0.90f, 1f);
-            cb.pressedColor = new Color(0.86f, 0.84f, 0.78f, 1f);
-            cb.disabledColor = new Color(0.72f, 0.72f, 0.72f, 0.65f);
+            cb.highlightedColor = new Color(1.06f, 1.04f, 0.96f, 1f);
+            cb.pressedColor = new Color(0.84f, 0.82f, 0.78f, 1f);
+            cb.disabledColor = new Color(0.75f, 0.75f, 0.75f, 0.62f);
             btn.colors = cb;
 
             if (onClick != null) btn.onClick.AddListener(onClick);
 
             var txt = CreateText("Label", go.transform, label, font, fontSize, textColor, TextAlignmentOptions.Center, false);
-            txt.rectTransform.offsetMin = new Vector2(4f, 2f);
-            txt.rectTransform.offsetMax = new Vector2(-4f, -2f);
+            txt.rectTransform.offsetMin = new Vector2(6f, 4f);
+            txt.rectTransform.offsetMax = new Vector2(-6f, -2f);
             return btn;
+        }
+
+        private static Sprite PickButtonSprite(Color c)
+        {
+            if (ActiveCatalog == null) return null;
+            if (c.r > 0.80f && c.g < 0.40f) return ActiveCatalog.UiBtnRed;
+            if (c.r > 0.85f && c.g > 0.68f && c.b < 0.42f) return ActiveCatalog.UiBtnYellow;
+            if (c.g > 0.62f && c.r < 0.45f) return ActiveCatalog.UiBtnGreen;
+            if (c.b > 0.58f && c.r < 0.45f) return ActiveCatalog.UiBtnBlue;
+            return ActiveCatalog.UiBtnGrey != null ? ActiveCatalog.UiBtnGrey : ActiveCatalog.UiPanelSand;
         }
 
         public static TMP_InputField CreateInputField(string name, Transform parent, string placeholderText, TMP_FontAsset font, bool isPassword = false)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(TMP_InputField), typeof(Outline));
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(TMP_InputField));
             go.transform.SetParent(parent, false);
             var img = go.GetComponent<Image>();
+            if (ActiveCatalog != null && ActiveCatalog.UiBarBg != null)
+            {
+                img.sprite = ActiveCatalog.UiBarBg;
+                img.type = Image.Type.Sliced;
+            }
             img.color = Color.white;
-            var ol = go.GetComponent<Outline>();
-            ol.effectColor = SandBorder;
-            ol.effectDistance = new Vector2(1.5f, -1.5f);
 
             var textArea = new GameObject("TextArea", typeof(RectTransform), typeof(RectMask2D));
             textArea.transform.SetParent(go.transform, false);

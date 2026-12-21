@@ -12,6 +12,7 @@ namespace BeforeTheTide.Water
         public bool IsBigWave;
         public bool IsHighTideWave;
         public bool IsGreatTide;
+        public bool IsEarlyCalled;
     }
 
     public class TideClock : MonoBehaviour
@@ -71,7 +72,7 @@ namespace BeforeTheTide.Water
             };
         }
 
-        public void TriggerWaveNow()
+        public void TriggerWaveNow(bool earlyCalled = false)
         {
             if (HighTideTriggered) return;
             WaveCount++;
@@ -83,7 +84,8 @@ namespace BeforeTheTide.Water
                 Volume = _db.CalculateWaveVolume(CurrentTideNumber, NormalizedProgress, isBig, false, false),
                 IsBigWave = isBig,
                 IsHighTideWave = false,
-                IsGreatTide = false
+                IsGreatTide = false,
+                IsEarlyCalled = earlyCalled
             };
             NextWaveTimerSec = _db.Balance.WaveIntervalSec;
             _previewSentForNextWave = false;

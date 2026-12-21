@@ -21,6 +21,8 @@ namespace BeforeTheTide.Grid
         public bool IsSubmergedByTide;
         public bool HasShellDrop;
         public int ShellDropAmount;
+        public bool IsDriftBottle;
+        public int BottleGlassAmount;
         public bool IsCoreCastle;
         public bool PreviewFlooded;
         public bool PreviewEdge;

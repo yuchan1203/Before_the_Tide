@@ -32,9 +32,11 @@ MonoBehaviour:
     IsFlagAttachment: 0
     IsShellDecor: 0
     IsDrain: 0
+    IsGate: 0
+    IsPier: 0
     IsStackable: 0
     UnlockTide: 3
     UnlockUpgradeId: unlock_sandbag
     RoleSummary: "\uD30C\uB3C4 1\uBC88 \uC784\uC2DC \uBC29\uC5B4"
     TintHex: '#D8C9A3'
-    HotkeyLabel: 8
+    HotkeyLabel: 

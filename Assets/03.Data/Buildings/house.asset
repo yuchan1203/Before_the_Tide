@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.BuildingDefSO
   Data:
     Id: house
-    DisplayName: "\uBAA8\uB798 \uC9D1"
+    DisplayName: "\uD574\uBCC0 \uCEA0\uD504"
     HeightPerLevelCm: 20
     BaseSandCost: 150
     BaseWaterCost: 40
@@ -32,9 +32,11 @@ MonoBehaviour:
     IsFlagAttachment: 0
     IsShellDecor: 0
     IsDrain: 0
+    IsGate: 0
+    IsPier: 0
     IsStackable: 0
     UnlockTide: 5
     UnlockUpgradeId: unlock_house
-    RoleSummary: "\uAD6C\uACBD\uAFBC\uC774 \uBAA8\uC774\uB294 \uB9C8\uC744"
+    RoleSummary: "\uD30C\uB77C\uC194\uACFC \uD150\uD2B8 \uD734\uC591\uC9C0"
     TintHex: '#C8A26E'
     HotkeyLabel: 
