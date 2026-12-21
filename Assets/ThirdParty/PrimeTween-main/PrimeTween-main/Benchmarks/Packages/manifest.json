@@ -1,0 +1,16 @@
+{
+  "dependencies": {
+    "com.kyrylokuzyk.primetween": "1.5.2",
+    "com.unity.ide.rider": "3.0.40",
+    "com.unity.test-framework.performance": "6.6.0"
+  },
+  "scopedRegistries": [
+    {
+      "name": "npm",
+      "url": "https://registry.npmjs.org/",
+      "scopes": [
+        "com.kyrylokuzyk"
+      ]
+    }
+  ]
+}
