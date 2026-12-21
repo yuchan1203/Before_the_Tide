@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd860a84939505142bf6a3fd0bdaf2f1, type: 3}
+  m_Name: brother
+  m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.HelperDefSO
+  Data:
+    Id: brother
+    DisplayName: "\uB3D9\uC0DD"
+    Role: 0
+    ValuePerUnit: 0.6
+    BaseShellCost: 8
+    CostGrowth: 1.15
+    MaxCount: 0
+    Milestones: 0a0000001900000032000000
+    UnlockTide: 1
+    Description: "\uBAA8\uB798 +0.6/\uCD08"
+    ShirtHex: '#F6C744'

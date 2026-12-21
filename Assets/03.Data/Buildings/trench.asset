@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f4be8574807e2049a8014eda15391db, type: 3}
+  m_Name: trench
+  m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.BuildingDefSO
+  Data:
+    Id: trench
+    DisplayName: "\uB3C4\uB791"
+    HeightPerLevelCm: -20
+    BaseSandCost: 0
+    BaseWaterCost: 0
+    BaseShellCost: 0
+    SandCostGrowth: 1
+    WaterCostGrowth: 1
+    HpPerLevel: 999
+    AppealBase: 0.05
+    AppealGrowth: 1
+    BaseMaxLevel: 2
+    FoundationScalesMaxLevel: 0
+    IsDraggable: 1
+    DigSandReward: 8
+    IsOneWaveTemporary: 0
+    IsFlagAttachment: 0
+    IsShellDecor: 0
+    IsDrain: 0
+    IsStackable: 1
+    UnlockTide: 2
+    UnlockUpgradeId: 
+    RoleSummary: "\uD30C\uB3C4 \uBB3C \uD761\uC218(+8 \uBAA8\uB798)"
+    TintHex: '#9C7B52'
+    HotkeyLabel: 7

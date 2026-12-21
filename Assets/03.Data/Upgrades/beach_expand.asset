@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61efdfeededdc144a8ddad289decaa3a, type: 3}
+  m_Name: beach_expand
+  m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.UpgradeDefSO
+  Data:
+    Id: beach_expand
+    Branch: 0
+    DisplayName: "\uD574\uBCC0 \uB113\uD788\uAE30"
+    Description: "\uD574\uBCC0 A\u2192B\u2192C\u2192D \uD655\uC7A5"
+    BaseCost: 5
+    CostGrowth: 1
+    FixedCosts: 050000001e0000007800000090010000
+    MaxLevel: 3
+    MinTide: 1
+    RequiresUpgradeId: 
+    RequiresBeachLevel: 0
+    RequiresTowerFloor: 0
+    RequiresLighthouseBuilt: 0
+    EffectType: 4
+    EffectValue: 1
+    TargetId: 

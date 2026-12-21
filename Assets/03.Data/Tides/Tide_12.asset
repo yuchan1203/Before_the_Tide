@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 80b8f2eb3c7723545b4bdbd54377bced, type: 3}
+  m_Name: Tide_12
+  m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.TideDefSO
+  Data:
+    TideNumber: 12
+    Title: "12\uBC88\uC9F8 \uB300\uC870\uC218"
+    UnlockSummary: "\uB9C8\uC9C0\uB9C9 \uB300\uC870\uC218\uC640 \uC5D4\uB529!"
+    SkyColorHex: '#34406B'
+    SunColorHex: '#FFAB73'
+    AmbientColorHex: '#5B6488'
+    SunPitch: 16
+    SunYaw: 64
+    SunIntensity: 1.25
+    WaveHeightOverride: 0
+    WaveVolumeOverride: 0
+    TargetSeaGlass: 0
+    IsNightFinale: 1

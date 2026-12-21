@@ -1,0 +1,22 @@
+{
+    "name": "BeforeTheTide.Tests.Editor",
+    "rootNamespace": "BeforeTheTide.Tests",
+    "references": [
+        "BeforeTheTide.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f4be8574807e2049a8014eda15391db, type: 3}
+  m_Name: shell_decor
+  m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.BuildingDefSO
+  Data:
+    Id: shell_decor
+    DisplayName: "\uC870\uAC1C \uC7A5\uC2DD"
+    HeightPerLevelCm: 0
+    BaseSandCost: 0
+    BaseWaterCost: 0
+    BaseShellCost: 50
+    SandCostGrowth: 1
+    WaterCostGrowth: 1
+    HpPerLevel: 999
+    AppealBase: 0
+    AppealGrowth: 1
+    BaseMaxLevel: 1
+    FoundationScalesMaxLevel: 0
+    IsDraggable: 0
+    DigSandReward: 0
+    IsOneWaveTemporary: 0
+    IsFlagAttachment: 0
+    IsShellDecor: 1
+    IsDrain: 0
+    IsStackable: 0
+    UnlockTide: 7
+    UnlockUpgradeId: unlock_shell_decor
+    RoleSummary: "\uC8FC\uBCC0 3x3 \uAC10\uD0C4 +10%"
+    TintHex: '#F6C744'
+    HotkeyLabel: 

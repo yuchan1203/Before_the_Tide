@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61efdfeededdc144a8ddad289decaa3a, type: 3}
+  m_Name: prepare_great_tide
+  m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.UpgradeDefSO
+  Data:
+    Id: prepare_great_tide
+    Branch: 3
+    DisplayName: "\uB300\uC870\uC218 \uC900\uBE44"
+    Description: "\uB9C8\uC9C0\uB9C9 12\uD310(\uB300\uC870\uC218) \uC5F4\uAE30"
+    BaseCost: 0
+    CostGrowth: 1
+    FixedCosts: 
+    MaxLevel: 1
+    MinTide: 1
+    RequiresUpgradeId: 
+    RequiresBeachLevel: 3
+    RequiresTowerFloor: 0
+    RequiresLighthouseBuilt: 1
+    EffectType: 12
+    EffectValue: 1
+    TargetId: 

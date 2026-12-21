@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f4be8574807e2049a8014eda15391db, type: 3}
+  m_Name: tower
+  m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.BuildingDefSO
+  Data:
+    Id: tower
+    DisplayName: "\uC131\uD0D1"
+    HeightPerLevelCm: 15
+    BaseSandCost: 20
+    BaseWaterCost: 5
+    BaseShellCost: 0
+    SandCostGrowth: 1.7
+    WaterCostGrowth: 1.5
+    HpPerLevel: 40
+    AppealBase: 1
+    AppealGrowth: 1.8
+    BaseMaxLevel: 3
+    FoundationScalesMaxLevel: 1
+    IsDraggable: 0
+    DigSandReward: 0
+    IsOneWaveTemporary: 0
+    IsFlagAttachment: 0
+    IsShellDecor: 0
+    IsDrain: 0
+    IsStackable: 1
+    UnlockTide: 1
+    UnlockUpgradeId: 
+    RoleSummary: "\uAC10\uD0C4\uC758 \uC8FC \uC6D0\uCC9C"
+    TintHex: '#C8A26E'
+    HotkeyLabel: 5
