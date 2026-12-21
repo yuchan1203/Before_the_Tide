@@ -14,18 +14,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.UpgradeDefSO
   Data:
     Id: strong_hands
-    Branch: 0
+    Branch: 2
     DisplayName: "\uD2BC\uD2BC\uD55C \uC190"
-    Description: "\uD074\uB9AD \uD37C\uAE30\xB7\uBB3C \uAE37\uAE30 x1.5"
-    BaseCost: 3
-    CostGrowth: 1.8
+    Description: "\uBAA8\uB798/\uBB3C \uD074\uB9AD\uB7C9 x1.5"
+    BaseCost: 4
+    CostGrowth: 1.75
     FixedCosts: 
     MaxLevel: 10
     MinTide: 1
-    RequiresUpgradeId: 
+    RequiresUpgradeId: core_seed
     RequiresBeachLevel: 0
     RequiresTowerFloor: 0
     RequiresLighthouseBuilt: 0
     EffectType: 2
     EffectValue: 1.5
     TargetId: 
+    IsActionUnlock: 0
+    TreeX: -190
+    TreeY: 0
+    IconTag: "[\uAC15\uD654]"

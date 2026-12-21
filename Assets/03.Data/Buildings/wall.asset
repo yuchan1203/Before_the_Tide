@@ -21,7 +21,7 @@ MonoBehaviour:
     BaseShellCost: 0
     SandCostGrowth: 1
     WaterCostGrowth: 1
-    HpPerLevel: 60
+    HpPerLevel: 65
     AppealBase: 0.3
     AppealGrowth: 1
     BaseMaxLevel: 1
@@ -36,7 +36,7 @@ MonoBehaviour:
     IsPier: 0
     IsStackable: 0
     UnlockTide: 1
-    UnlockUpgradeId: 
-    RoleSummary: "\uC624\uD1A0\uD0C0\uC77C \uC131\uBCBD(\uB4DC\uB798\uADF8)"
+    UnlockUpgradeId: unlock_water_wall
+    RoleSummary: "\uC624\uD1A0\uD0C0\uC77C \uC131\uBCBD"
     TintHex: '#C8A26E'
-    HotkeyLabel: 6
+    HotkeyLabel: 

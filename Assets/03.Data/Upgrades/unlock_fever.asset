@@ -10,22 +10,26 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 61efdfeededdc144a8ddad289decaa3a, type: 3}
-  m_Name: prepare_great_tide
+  m_Name: unlock_fever
   m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.UpgradeDefSO
   Data:
-    Id: prepare_great_tide
-    Branch: 3
-    DisplayName: "\uB300\uC870\uC218 \uC900\uBE44"
-    Description: "\uB9C8\uC9C0\uB9C9 12\uD310(\uB300\uC870\uC218) \uC5F4\uAE30"
-    BaseCost: 0
+    Id: unlock_fever
+    Branch: 4
+    DisplayName: "\uD53C\uBC84 \uD0C0\uC784"
+    Description: "10\uCD08 \uB3D9\uC548 \uBAA8\uB4E0 \uC0DD\uC0B0 x2"
+    BaseCost: 16
     CostGrowth: 1
     FixedCosts: 
     MaxLevel: 1
     MinTide: 1
-    RequiresUpgradeId: 
-    RequiresBeachLevel: 3
+    RequiresUpgradeId: unlock_shells
+    RequiresBeachLevel: 0
     RequiresTowerFloor: 0
-    RequiresLighthouseBuilt: 1
-    EffectType: 12
+    RequiresLighthouseBuilt: 0
+    EffectType: 14
     EffectValue: 1
     TargetId: 
+    IsActionUnlock: 1
+    TreeX: 0
+    TreeY: -305
+    IconTag: "[\uD589\uB3D9]"

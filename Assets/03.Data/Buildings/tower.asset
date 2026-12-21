@@ -21,7 +21,7 @@ MonoBehaviour:
     BaseShellCost: 0
     SandCostGrowth: 1.7
     WaterCostGrowth: 1.5
-    HpPerLevel: 40
+    HpPerLevel: 45
     AppealBase: 1
     AppealGrowth: 1.8
     BaseMaxLevel: 3
@@ -36,7 +36,7 @@ MonoBehaviour:
     IsPier: 0
     IsStackable: 1
     UnlockTide: 1
-    UnlockUpgradeId: 
+    UnlockUpgradeId: unlock_tower
     RoleSummary: "\uAC10\uD0C4\uC758 \uC8FC \uC6D0\uCC9C"
     TintHex: '#C8A26E'
-    HotkeyLabel: 5
+    HotkeyLabel: 

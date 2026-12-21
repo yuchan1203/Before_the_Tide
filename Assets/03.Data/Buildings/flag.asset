@@ -35,7 +35,7 @@ MonoBehaviour:
     IsGate: 0
     IsPier: 0
     IsStackable: 0
-    UnlockTide: 4
+    UnlockTide: 1
     UnlockUpgradeId: unlock_flag
     RoleSummary: "\uC131\uD0D1 \uAC10\uD0C4 +20%"
     TintHex: '#E8483B'

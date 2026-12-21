@@ -14,18 +14,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.UpgradeDefSO
   Data:
     Id: neighbor_friends
-    Branch: 0
+    Branch: 2
     DisplayName: "\uB3D9\uB124 \uCE5C\uAD6C\uB4E4"
-    Description: "\uC2DC\uC791 \uC2DC \uB3D9\uC0DD\xB7\uCE5C\uAD6C +1\uBA85"
-    BaseCost: 6
+    Description: "\uC2DC\uC791 \uC2DC \uB3D9\uC0DD/\uCE5C\uAD6C +1\uBA85"
+    BaseCost: 12
     CostGrowth: 1.8
     FixedCosts: 
     MaxLevel: 5
-    MinTide: 2
-    RequiresUpgradeId: 
+    MinTide: 1
+    RequiresUpgradeId: unlock_helpers
     RequiresBeachLevel: 0
     RequiresTowerFloor: 0
     RequiresLighthouseBuilt: 0
     EffectType: 3
     EffectValue: 1
     TargetId: 
+    IsActionUnlock: 0
+    TreeX: -715
+    TreeY: 76
+    IconTag: "[\uAC15\uD654]"

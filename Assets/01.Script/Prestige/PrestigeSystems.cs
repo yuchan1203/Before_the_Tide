@@ -7,9 +7,23 @@ using UnityEngine;
 
 namespace BeforeTheTide.Prestige
 {
+    public enum SkillNodeState
+    {
+        Hidden = 0,
+        Locked = 1,
+        Purchasable = 2,
+        Completed = 3
+    }
+
     public struct SettlementSummary
     {
+        public int StageNumber;
         public int TideNumber;
+        public bool Victory;
+        public bool MapExpanded;
+        public int NewBeachTier;
+        public int WavesCleared;
+        public int TotalWaves;
         public int SurvivingCount;
         public int TotalBuiltCount;
         public double SurvivingAppeal;
@@ -49,10 +63,12 @@ namespace BeforeTheTide.Prestige
             _appeal = appeal;
         }
 
-        public SettlementSummary ComputeAndGrant()
+        public SettlementSummary ComputeAndGrant(bool victory, int wavesCleared, int totalWaves)
         {
             _appeal.Recalculate();
 
+            int stage = Mathf.Clamp(_state.CurrentStage, 1, 50);
+            int prevTier = _db.GetBeachTierForStage(stage);
             double appealSum = _appeal.TotalAppeal;
             double shells = _wallet.TotalShellsEarnedInRun;
             int maxFloor = _runState.MaxTowerFloorThisRun;
@@ -62,34 +78,44 @@ namespace BeforeTheTide.Prestige
             double totalScore = _db.CalculateSettlementScore(appealSum, shells, maxFloor);
 
             int lensLv = _state.GetUpgradeLevel("sea_glass_lens");
-            int glassEarned = _db.CalculateSeaGlass(totalScore, lensLv);
+            int glassEarned = _db.CalculateStageSeaGlass(stage, victory, wavesCleared, totalWaves, totalScore, lensLv);
 
-            // Check core castle survival
             int cx = _db.Balance.CoreCastleX;
             int cy = _db.Balance.CoreCastleY;
-            bool coreSurvived = _grid.InBounds(cx, cy) && _grid.Cells[_grid.Index(cx, cy)].HasStructure;
-            bool isEnding = _state.TideNumber >= 12 && coreSurvived;
+            bool coreSurvived = victory && _grid.InBounds(cx, cy) && _grid.Cells[_grid.Index(cx, cy)].HasStructure;
+            bool isEnding = victory && stage >= 50;
+            bool mapExpanded = false;
+            int newTier = prevTier;
 
             _state.SeaGlass += glassEarned;
-            if (isEnding)
+            _state.HasCompletedFirstRun = true;
+
+            if (victory)
             {
-                _state.EndingSeen = true;
+                if (isEnding)
+                {
+                    _state.EndingSeen = true;
+                }
+                else if (stage == _state.HighestUnlockedStage && _state.HighestUnlockedStage < 50)
+                {
+                    _state.HighestUnlockedStage++;
+                    _state.CurrentStage = _state.HighestUnlockedStage;
+                    newTier = _db.GetBeachTierForStage(_state.CurrentStage);
+                    mapExpanded = (newTier > prevTier);
+                }
             }
-            else if (_state.TideNumber < 11)
-            {
-                _state.TideNumber++;
-            }
-            else if (_state.TideNumber == 11)
-            {
-                // Move to 12th tide once Great Tide preparation is unlocked; otherwise stay ready at 11/12
-                if (_state.GetUpgradeLevel("prepare_great_tide") > 0)
-                    _state.TideNumber = 12;
-            }
+            // On defeat, keep CurrentStage unchanged so the player repeats the same stage!
             _state.NotifyChanged();
 
             return new SettlementSummary
             {
-                TideNumber = isEnding ? 12 : Mathf.Max(1, _state.TideNumber - (isEnding ? 0 : 1)),
+                StageNumber = stage,
+                TideNumber = stage,
+                Victory = victory,
+                MapExpanded = mapExpanded,
+                NewBeachTier = newTier,
+                WavesCleared = wavesCleared,
+                TotalWaves = totalWaves,
                 SurvivingCount = _appeal.SurvivingStructureCount,
                 TotalBuiltCount = Mathf.Max(_appeal.SurvivingStructureCount, _runState.TotalBuiltCount),
                 SurvivingAppeal = appealSum,
@@ -124,21 +150,21 @@ namespace BeforeTheTide.Prestige
             lockReason = "";
             if (u == null) { lockReason = "없음"; return false; }
 
-            if (_state.TideNumber < u.MinTide)
+            if (_state.HighestUnlockedStage < u.MinTide)
             {
-                lockReason = $"{u.MinTide}판 이후";
+                lockReason = $"스테이지 {u.MinTide} 해금 필요";
                 return false;
             }
             if (!string.IsNullOrEmpty(u.RequiresUpgradeId) && _state.GetUpgradeLevel(u.RequiresUpgradeId) <= 0)
             {
                 var req = _db.GetUpgrade(u.RequiresUpgradeId);
-                lockReason = req != null ? $"'{req.DisplayName}' 필요" : "선행 강화 필요";
+                lockReason = req != null ? $"'{req.DisplayName}' 필요" : "선행 노드 필요";
                 return false;
             }
-            if (u.RequiresBeachLevel > 0 && _state.GetBeachTier() < u.RequiresBeachLevel)
+            int highestTier = _db.GetBeachTierForStage(_state.HighestUnlockedStage);
+            if (u.RequiresBeachLevel > 0 && highestTier < u.RequiresBeachLevel)
             {
-                string label = u.RequiresBeachLevel == 1 ? "B" : u.RequiresBeachLevel == 2 ? "C" : "D";
-                lockReason = $"해변 {label} 필요";
+                lockReason = $"{_db.GetBeachTierName(u.RequiresBeachLevel)} 도달 필요";
                 return false;
             }
             if (u.RequiresTowerFloor > 0 && _state.EverMaxTowerFloor < u.RequiresTowerFloor)
@@ -154,27 +180,52 @@ namespace BeforeTheTide.Prestige
             return true;
         }
 
-        public bool CanBuy(UpgradeData u, out int cost, out string reason)
+        public SkillNodeState GetNodeState(UpgradeData u, out int cost, out string reason)
         {
             cost = 0;
             reason = "";
-            if (u == null) return false;
+            if (u == null) return SkillNodeState.Hidden;
+
             int lv = _state.GetUpgradeLevel(u.Id);
             if (lv >= u.MaxLevel)
             {
                 reason = "완료";
-                return false;
+                return SkillNodeState.Completed;
             }
+
+            // Strict progressive reveal: nodes remain hidden until direct parent has >= 1 level
+            if (!string.IsNullOrEmpty(u.RequiresUpgradeId) && _state.GetUpgradeLevel(u.RequiresUpgradeId) <= 0)
+            {
+                reason = "미공개";
+                return SkillNodeState.Hidden;
+            }
+
             if (!CheckPrerequisites(u, out reason))
-                return false;
+                return SkillNodeState.Locked;
 
             cost = _db.GetUpgradeCost(u, lv);
             if (_state.SeaGlass + 0.0001 < cost)
             {
                 reason = "바다유리 부족";
-                return false;
+                return SkillNodeState.Locked;
             }
-            return true;
+            return SkillNodeState.Purchasable;
+        }
+
+        public bool HasAnyAffordableUpgrade()
+        {
+            if (_db == null || _db.Upgrades == null) return false;
+            for (int i = 0; i < _db.Upgrades.Count; i++)
+            {
+                if (GetNodeState(_db.Upgrades[i], out _, out _) == SkillNodeState.Purchasable)
+                    return true;
+            }
+            return false;
+        }
+
+        public bool CanBuy(UpgradeData u, out int cost, out string reason)
+        {
+            return GetNodeState(u, out cost, out reason) == SkillNodeState.Purchasable;
         }
 
         public bool TryBuy(string upgradeId)
@@ -185,12 +236,7 @@ namespace BeforeTheTide.Prestige
             _state.SeaGlass = Math.Max(0.0, _state.SeaGlass - cost);
             int nextLv = _state.GetUpgradeLevel(u.Id) + 1;
             _state.SetUpgradeLevel(u.Id, nextLv);
-
-            if (u.EffectType == UpgradeEffectType.PrepareGreatTide)
-            {
-                _state.TideNumber = 12;
-                _state.NotifyChanged();
-            }
+            _state.HasCompletedFirstRun = true;
 
             OnUpgraded?.Invoke(u, nextLv);
             return true;

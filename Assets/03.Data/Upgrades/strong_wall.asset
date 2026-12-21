@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61efdfeededdc144a8ddad289decaa3a, type: 3}
+  m_Name: strong_wall
+  m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.UpgradeDefSO
+  Data:
+    Id: strong_wall
+    Branch: 3
+    DisplayName: "\uB2E8\uB2E8\uD55C \uC131\uBCBD"
+    Description: "\uBAA8\uB4E0 \uD30C\uB3C4 \uD53C\uD574 -6%"
+    BaseCost: 10
+    CostGrowth: 1.85
+    FixedCosts: 
+    MaxLevel: 6
+    MinTide: 1
+    RequiresUpgradeId: unlock_sandbag
+    RequiresBeachLevel: 0
+    RequiresTowerFloor: 0
+    RequiresLighthouseBuilt: 0
+    EffectType: 20
+    EffectValue: 0.06
+    TargetId: 
+    IsActionUnlock: 0
+    TreeX: 365
+    TreeY: -196
+    IconTag: "[\uAC15\uD654]"

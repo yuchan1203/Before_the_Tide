@@ -53,11 +53,12 @@ namespace BeforeTheTide.Build
         public bool IsBuildingUnlocked(BuildingData def)
         {
             if (def == null) return false;
+            if (def.Id == "mound") return true;
             if (!string.IsNullOrEmpty(def.UnlockUpgradeId))
             {
                 return _state.GetUpgradeLevel(def.UnlockUpgradeId) > 0;
             }
-            return _state.TideNumber >= def.UnlockTide;
+            return _state.HighestUnlockedStage >= def.UnlockTide;
         }
 
         public int GetMaxLevel(BuildingData def)
@@ -306,14 +307,15 @@ namespace BeforeTheTide.Build
         private void ApplyTrenchDig(BuildingData def, int idx)
         {
             ref Cell cell = ref _grid.Cells[idx];
+            int deepLv = _state.GetUpgradeLevel("deep_trench");
             cell.StructureId = def.Id;
             cell.StructureLevel = cell.StructureLevel + 1;
-            cell.StructureHeightCm = def.HeightPerLevelCm * cell.StructureLevel; // negative
+            cell.StructureHeightCm = (def.HeightPerLevelCm - 5f * deepLv) * cell.StructureLevel; // negative
             cell.HasRuins = false;
             cell.RuinsHeightCm = 0f;
             cell.Hp = 999f;
             cell.MaxHp = 999f;
-            _wallet.AddSand(def.DigSandReward, true);
+            _wallet.AddSand(def.DigSandReward + deepLv * 4.0, true);
             _grid.NotifyCellChanged(idx);
             OnBuilt?.Invoke(idx, def.Id, cell.StructureLevel);
         }

@@ -12,22 +12,26 @@ namespace BeforeTheTide.Water
         public bool IsBigWave;
         public bool IsHighTideWave;
         public bool IsGreatTide;
+        public bool IsBossWave;
         public bool IsEarlyCalled;
     }
 
     public class TideClock : MonoBehaviour
     {
         public float ElapsedSec { get; private set; }
-        public float DurationSec { get; private set; } = 300f;
+        public float DurationSec { get; private set; } = 42f;
         public float RemainingSec => Mathf.Max(0f, DurationSec - ElapsedSec);
         public float NormalizedProgress => DurationSec > 0.01f ? Mathf.Clamp01(ElapsedSec / DurationSec) : 1f;
         public float SeaLevelCm { get; private set; } = -8f;
-        public float NextWaveTimerSec { get; private set; } = 20f;
+        public float WaveIntervalSec { get; private set; } = 14f;
+        public float NextWaveTimerSec { get; private set; } = 14f;
         public int WaveCount { get; private set; }
+        public int TotalWaves { get; private set; } = 3;
         public bool HighTideTriggered { get; private set; }
         public bool IsPaused { get; set; }
         public bool FocusPaused { get; private set; }
         public int CurrentTideNumber { get; private set; } = 1;
+        public int CurrentStage => CurrentTideNumber;
 
         public event Action<WaveSpec> OnWavePreviewStart;
 
@@ -39,13 +43,15 @@ namespace BeforeTheTide.Water
             _db = db;
         }
 
-        public void StartNewRun(int tideNumber, int longEbbLevel)
+        public void StartNewRun(int stageNumber, int longEbbLevel)
         {
-            CurrentTideNumber = tideNumber;
+            CurrentTideNumber = Mathf.Clamp(stageNumber, 1, 50);
+            TotalWaves = _db.GetTotalWavesForStage(CurrentTideNumber);
+            WaveIntervalSec = _db.GetWaveIntervalSec(longEbbLevel);
             ElapsedSec = 0f;
-            DurationSec = _db.CalculateRunDurationSec(tideNumber, longEbbLevel);
+            DurationSec = TotalWaves * WaveIntervalSec;
             SeaLevelCm = _db.Balance.LowTideCm;
-            NextWaveTimerSec = _db.Balance.WaveIntervalSec;
+            NextWaveTimerSec = WaveIntervalSec;
             WaveCount = 0;
             HighTideTriggered = false;
             _previewSentForNextWave = false;
@@ -54,13 +60,15 @@ namespace BeforeTheTide.Water
 
         public WaveSpec PeekNextWaveSpec()
         {
-            int nextIndex = WaveCount + 1;
-            bool isFinal = RemainingSec <= _db.Balance.WaveIntervalSec + 0.5f;
-            bool isGreat = isFinal && CurrentTideNumber >= 12;
+            int nextIndex = Mathf.Min(TotalWaves, WaveCount + 1);
+            bool isFinal = nextIndex >= TotalWaves;
+            bool isGreat = isFinal && CurrentTideNumber >= 50;
             bool isHigh = isFinal && !isGreat;
-            bool isBig = !isFinal && (nextIndex % _db.Balance.BigWaveEveryN == 0);
+            bool isBoss = (CurrentTideNumber % 10 == 0);
+            bool isBig = !isFinal && nextIndex >= 2 && (nextIndex % 2 == 0 || isBoss);
+            float prog = TotalWaves > 0 ? (float)nextIndex / TotalWaves : 1f;
             float h = _db.CalculateWaveHeightCm(CurrentTideNumber, isBig, isHigh, isGreat);
-            float v = _db.CalculateWaveVolume(CurrentTideNumber, NormalizedProgress, isBig, isHigh, isGreat);
+            float v = _db.CalculateWaveVolume(CurrentTideNumber, prog, isBig, isHigh, isGreat);
             return new WaveSpec
             {
                 WaveIndex = nextIndex,
@@ -68,7 +76,8 @@ namespace BeforeTheTide.Water
                 Volume = v,
                 IsBigWave = isBig,
                 IsHighTideWave = isHigh,
-                IsGreatTide = isGreat
+                IsGreatTide = isGreat,
+                IsBossWave = isBoss
             };
         }
 
@@ -76,18 +85,28 @@ namespace BeforeTheTide.Water
         {
             if (HighTideTriggered) return;
             WaveCount++;
-            bool isBig = (WaveCount % _db.Balance.BigWaveEveryN) == 0;
+            if (WaveCount >= TotalWaves)
+            {
+                FireFinalWave(earlyCalled);
+                return;
+            }
+
+            bool isBoss = (CurrentTideNumber % 10 == 0);
+            bool isBig = WaveCount >= 2 && (WaveCount % 2 == 0 || isBoss);
+            float prog = TotalWaves > 0 ? (float)WaveCount / TotalWaves : 1f;
             var spec = new WaveSpec
             {
                 WaveIndex = WaveCount,
                 HeightCm = _db.CalculateWaveHeightCm(CurrentTideNumber, isBig, false, false),
-                Volume = _db.CalculateWaveVolume(CurrentTideNumber, NormalizedProgress, isBig, false, false),
+                Volume = _db.CalculateWaveVolume(CurrentTideNumber, prog, isBig, false, false),
                 IsBigWave = isBig,
                 IsHighTideWave = false,
                 IsGreatTide = false,
+                IsBossWave = isBoss,
                 IsEarlyCalled = earlyCalled
             };
-            NextWaveTimerSec = _db.Balance.WaveIntervalSec;
+            ElapsedSec = Mathf.Min(DurationSec, WaveCount * WaveIntervalSec);
+            NextWaveTimerSec = WaveIntervalSec;
             _previewSentForNextWave = false;
             OnWavePreviewStart?.Invoke(spec);
         }
@@ -95,11 +114,17 @@ namespace BeforeTheTide.Water
         public void TriggerHighTideNow()
         {
             if (HighTideTriggered) return;
+            WaveCount = TotalWaves;
+            FireFinalWave(false);
+        }
+
+        private void FireFinalWave(bool earlyCalled)
+        {
             ElapsedSec = DurationSec;
             SeaLevelCm = _db.Balance.HighTideCm;
             HighTideTriggered = true;
-            WaveCount++;
-            bool isGreat = CurrentTideNumber >= 12;
+            bool isGreat = CurrentTideNumber >= 50;
+            bool isBoss = (CurrentTideNumber % 10 == 0);
             var spec = new WaveSpec
             {
                 WaveIndex = WaveCount,
@@ -107,7 +132,9 @@ namespace BeforeTheTide.Water
                 Volume = _db.CalculateWaveVolume(CurrentTideNumber, 1f, false, !isGreat, isGreat),
                 IsBigWave = false,
                 IsHighTideWave = !isGreat,
-                IsGreatTide = isGreat
+                IsGreatTide = isGreat,
+                IsBossWave = isBoss,
+                IsEarlyCalled = earlyCalled
             };
             OnWavePreviewStart?.Invoke(spec);
         }
@@ -123,33 +150,36 @@ namespace BeforeTheTide.Water
             float smooth = p * p * (3f - 2f * p);
             SeaLevelCm = Mathf.Lerp(_db.Balance.LowTideCm, _db.Balance.HighTideCm, smooth);
 
-            if (ElapsedSec >= DurationSec)
-            {
-                TriggerHighTideNow();
-                return;
-            }
-
             NextWaveTimerSec -= dt;
             if (!_previewSentForNextWave && NextWaveTimerSec <= _db.Balance.WavePreviewSec)
             {
                 _previewSentForNextWave = true;
                 WaveCount++;
-                bool isBig = (WaveCount % _db.Balance.BigWaveEveryN) == 0;
+                if (WaveCount >= TotalWaves)
+                {
+                    FireFinalWave(false);
+                    return;
+                }
+
+                bool isBoss = (CurrentTideNumber % 10 == 0);
+                bool isBig = WaveCount >= 2 && (WaveCount % 2 == 0 || isBoss);
+                float prog = TotalWaves > 0 ? (float)WaveCount / TotalWaves : 1f;
                 var spec = new WaveSpec
                 {
                     WaveIndex = WaveCount,
                     HeightCm = _db.CalculateWaveHeightCm(CurrentTideNumber, isBig, false, false),
-                    Volume = _db.CalculateWaveVolume(CurrentTideNumber, NormalizedProgress, isBig, false, false),
+                    Volume = _db.CalculateWaveVolume(CurrentTideNumber, prog, isBig, false, false),
                     IsBigWave = isBig,
                     IsHighTideWave = false,
-                    IsGreatTide = false
+                    IsGreatTide = false,
+                    IsBossWave = isBoss
                 };
                 OnWavePreviewStart?.Invoke(spec);
             }
 
             if (NextWaveTimerSec <= 0f)
             {
-                NextWaveTimerSec += _db.Balance.WaveIntervalSec;
+                NextWaveTimerSec += WaveIntervalSec;
                 _previewSentForNextWave = false;
             }
         }

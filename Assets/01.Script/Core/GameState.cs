@@ -6,7 +6,14 @@ namespace BeforeTheTide.Core
 {
     public class GameState
     {
-        public int TideNumber { get; set; } = 1;
+        public int CurrentStage { get; set; } = 1;
+        public int TideNumber
+        {
+            get => CurrentStage;
+            set => CurrentStage = Mathf.Clamp(value, 1, 50);
+        }
+        public int HighestUnlockedStage { get; set; } = 1;
+        public bool HasCompletedFirstRun { get; set; }
         public double SeaGlass { get; set; }
         public int EverMaxTowerFloor { get; set; }
         public bool EverBuiltLighthouse { get; set; }
@@ -17,6 +24,19 @@ namespace BeforeTheTide.Core
         private readonly Dictionary<string, int> _upgradeLevels = new Dictionary<string, int>();
 
         public event Action OnChanged;
+
+        public bool HasAction(string upgradeId) => GetUpgradeLevel(upgradeId) > 0;
+        public bool CanUseHoldDig => HasAction("unlock_hold_dig");
+        public bool CanUseDragBuild => HasAction("unlock_drag_build");
+        public bool CanUseSweepPickup => HasAction("unlock_sweep");
+        public bool IsWaterUnlocked => HasAction("unlock_water_wall");
+        public bool AreShellsUnlocked => HasAction("unlock_shells");
+        public bool AreHelpersUnlocked => HasAction("unlock_helpers");
+        public bool IsEquipmentUnlocked => HasAction("unlock_equipment");
+        public bool IsFeverUnlocked => HasAction("unlock_fever");
+        public bool IsCallWaveUnlocked => HasAction("unlock_call_wave");
+        public bool IsRapidTampUnlocked => HasAction("skill_rapid_tamp");
+        public bool IsWaveBreakerUnlocked => HasAction("skill_wave_breaker");
 
         public int GetUpgradeLevel(string id)
         {
@@ -33,17 +53,18 @@ namespace BeforeTheTide.Core
 
         public int GetBeachTier()
         {
-            return Mathf.Clamp(GetUpgradeLevel("beach_expand"), 0, 3);
+            return Mathf.Clamp((Mathf.Max(1, CurrentStage) - 1) / 10, 0, 4);
         }
 
         public string GetBeachTierLabel()
         {
             switch (GetBeachTier())
             {
-                case 0: return "A";
-                case 1: return "B";
-                case 2: return "C";
-                default: return "D";
+                case 0: return "아기 모래사장";
+                case 1: return "햇살 만";
+                case 2: return "조개 해변";
+                case 3: return "노을 곶";
+                default: return "별빛 대조수 해안";
             }
         }
 
@@ -54,7 +75,9 @@ namespace BeforeTheTide.Core
 
         public void ResetAll()
         {
-            TideNumber = 1;
+            CurrentStage = 1;
+            HighestUnlockedStage = 1;
+            HasCompletedFirstRun = false;
             SeaGlass = 0.0;
             EverMaxTowerFloor = 0;
             EverBuiltLighthouse = false;
@@ -77,8 +100,10 @@ namespace BeforeTheTide.Core
 
             return new SaveData
             {
-                version = 1,
-                tideIndex = Mathf.Clamp(TideNumber, 1, 12),
+                version = 2,
+                tideIndex = Mathf.Clamp(CurrentStage, 1, 50),
+                highestUnlockedStage = Mathf.Clamp(Mathf.Max(HighestUnlockedStage, CurrentStage), 1, 50),
+                hasCompletedFirstRun = HasCompletedFirstRun,
                 seaGlass = SeaGlass,
                 upgradeIds = ids,
                 upgradeLevels = lvs,
@@ -99,7 +124,8 @@ namespace BeforeTheTide.Core
                 return;
             }
 
-            TideNumber = Mathf.Clamp(data.tideIndex <= 0 ? 1 : data.tideIndex, 1, 12);
+            CurrentStage = Mathf.Clamp(data.tideIndex <= 0 ? 1 : data.tideIndex, 1, 50);
+            HighestUnlockedStage = Mathf.Clamp(Mathf.Max(data.highestUnlockedStage, CurrentStage), 1, 50);
             SeaGlass = Math.Max(0.0, data.seaGlass);
             EverMaxTowerFloor = Mathf.Max(0, data.everMaxTowerFloor);
             EverBuiltLighthouse = data.everBuiltLighthouse;
@@ -117,6 +143,7 @@ namespace BeforeTheTide.Core
                         _upgradeLevels[data.upgradeIds[i]] = data.upgradeLevels[i];
                 }
             }
+            HasCompletedFirstRun = data.hasCompletedFirstRun || SeaGlass > 0.0 || HighestUnlockedStage > 1 || _upgradeLevels.Count > 0;
             NotifyChanged();
         }
     }
@@ -129,6 +156,9 @@ namespace BeforeTheTide.Core
         public int MaxTowerFloorThisRun { get; set; }
         public int TotalBuiltCount { get; set; }
         public int CollapsedCount { get; set; }
+        public int WavesClearedThisRun { get; set; }
+        public bool CoreCollapsedThisRun { get; set; }
+        public bool MoundRevealedThisRun { get; set; }
         public bool IsPaused { get; set; }
         public bool IsSettling { get; set; }
         public bool IsInShop { get; set; }
@@ -145,6 +175,9 @@ namespace BeforeTheTide.Core
             MaxTowerFloorThisRun = 0;
             TotalBuiltCount = 1; // core castle mound
             CollapsedCount = 0;
+            WavesClearedThisRun = 0;
+            CoreCollapsedThisRun = false;
+            MoundRevealedThisRun = false;
             IsPaused = false;
             IsSettling = false;
             IsInShop = false;

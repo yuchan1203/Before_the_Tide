@@ -8,9 +8,10 @@ namespace BeforeTheTide.Grid
     [RequireComponent(typeof(Camera))]
     public class CameraRig : MonoBehaviour
     {
-        [SerializeField] private float _pitchDeg = 45f;
-        [SerializeField] private float _distance = 32f;
-        [SerializeField] private float _yawLimit = 35f;
+        [SerializeField] private float _pitchDeg = 36f;
+        [SerializeField] private float _defaultYaw = -22f;
+        [SerializeField] private float _distance = 34f;
+        [SerializeField] private float _yawLimit = 45f;
         [SerializeField] private float _yawSpeed = 65f;
         [SerializeField] private float _panSpeed = 12f;
         [SerializeField] private float _zoomStep = 0.85f;
@@ -53,8 +54,9 @@ namespace BeforeTheTide.Grid
             float baseOrtho = _balance.BeachTierOrthoSizes[t];
             _maxOrthoForTier = baseOrtho * 1.45f;
             _targetOrthoSize = baseOrtho;
-            _targetPivot = _grid.GetActiveCenterWorld();
-            _targetYaw = 0f;
+            Vector3 center = _grid.GetActiveCenterWorld();
+            _targetPivot = center + new Vector3(0f, 0f, -0.6f);
+            _targetYaw = _defaultYaw;
 
             if (!smooth)
             {
@@ -63,6 +65,15 @@ namespace BeforeTheTide.Grid
                 _yaw = _targetYaw;
                 ApplyTransform();
             }
+        }
+
+        public void PlayExpansionZoomOut(int newTier)
+        {
+            if (_grid == null || _balance == null) return;
+            int t = Mathf.Clamp(newTier, 0, _balance.BeachTierOrthoSizes.Length - 1);
+            float baseOrtho = _balance.BeachTierOrthoSizes[t];
+            _orthoSize = Mathf.Max(4.2f, baseOrtho * 0.72f);
+            SnapToBeachTier(t, true);
         }
 
         public void FocusEndingOverview()
@@ -103,6 +114,7 @@ namespace BeforeTheTide.Grid
             float dt = Time.unscaledDeltaTime;
             if (kb.qKey.isPressed) _targetYaw = Mathf.Clamp(_targetYaw - _yawSpeed * dt, -_yawLimit, _yawLimit);
             if (kb.eKey.isPressed) _targetYaw = Mathf.Clamp(_targetYaw + _yawSpeed * dt, -_yawLimit, _yawLimit);
+            if (kb.rKey.wasPressedThisFrame) SnapToBeachTier(_grid.ActiveTier, true);
 
             Vector3 move = Vector3.zero;
             if (kb.wKey.isPressed || kb.upArrowKey.isPressed) move += Vector3.forward;

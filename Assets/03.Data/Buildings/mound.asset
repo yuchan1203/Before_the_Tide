@@ -15,13 +15,13 @@ MonoBehaviour:
   Data:
     Id: mound
     DisplayName: "\uBAA8\uB798 \uB354\uBBF8"
-    HeightPerLevelCm: 10
+    HeightPerLevelCm: 12
     BaseSandCost: 5
     BaseWaterCost: 0
     BaseShellCost: 0
     SandCostGrowth: 1
     WaterCostGrowth: 1
-    HpPerLevel: 15
+    HpPerLevel: 20
     AppealBase: 0.1
     AppealGrowth: 1
     BaseMaxLevel: 1
@@ -39,4 +39,4 @@ MonoBehaviour:
     UnlockUpgradeId: 
     RoleSummary: "\uAC00\uC7A5 \uC2F8\uACE0 \uC57D\uD55C \uBCBD"
     TintHex: '#E9D5A8'
-    HotkeyLabel: 4
+    HotkeyLabel: 

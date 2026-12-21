@@ -35,7 +35,7 @@ MonoBehaviour:
     IsGate: 0
     IsPier: 0
     IsStackable: 0
-    UnlockTide: 6
+    UnlockTide: 1
     UnlockUpgradeId: unlock_drain
     RoleSummary: "\uBC14\uB2E4 \uC5F0\uACB0 \uC2DC \uCD08\uB2F9 8 \uBC30\uC218"
     TintHex: '#6E7B85'

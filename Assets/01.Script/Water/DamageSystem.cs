@@ -11,7 +11,9 @@ namespace BeforeTheTide.Water
         private readonly BeachGrid _grid;
 
         public event Action<int, string> OnStructureCollapsed; // cellIndex, oldStructureId
+        public event Action<int> OnCoreCastleCollapsed;
         public event Action<int, float> OnStructureDamaged;
+        public Func<float> GetExternalDamageMultiplier;
 
         private static readonly int[] DirX = { 1, -1, 0, 0 };
         private static readonly int[] DirY = { 0, 0, 1, -1 };
@@ -71,6 +73,8 @@ namespace BeforeTheTide.Water
                 if (damage > 0f)
                 {
                     float reduction = GetProtectionMultiplier(cell.X, cell.Y);
+                    if (GetExternalDamageMultiplier != null)
+                        reduction *= GetExternalDamageMultiplier();
                     ApplyDamageToCell(i, damage * reduction);
                 }
 
@@ -114,6 +118,7 @@ namespace BeforeTheTide.Water
             if (!cell.HasStructure) return;
 
             string oldId = cell.StructureId;
+            bool wasCore = cell.IsCoreCastle;
             float oldHeight = Mathf.Max(0f, cell.StructureHeightCm);
             cell.StructureId = null;
             cell.StructureLevel = 0;
@@ -128,6 +133,8 @@ namespace BeforeTheTide.Water
             }
             _grid.NotifyCellChanged(idx);
             OnStructureCollapsed?.Invoke(idx, oldId);
+            if (wasCore)
+                OnCoreCastleCollapsed?.Invoke(idx);
         }
 
         /// <summary>

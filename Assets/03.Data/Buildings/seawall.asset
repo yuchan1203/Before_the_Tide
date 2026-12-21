@@ -21,7 +21,7 @@ MonoBehaviour:
     BaseShellCost: 0
     SandCostGrowth: 1.8
     WaterCostGrowth: 1.8
-    HpPerLevel: 200
+    HpPerLevel: 210
     AppealBase: 0
     AppealGrowth: 1
     BaseMaxLevel: 2
@@ -35,8 +35,8 @@ MonoBehaviour:
     IsGate: 0
     IsPier: 0
     IsStackable: 1
-    UnlockTide: 3
+    UnlockTide: 1
     UnlockUpgradeId: unlock_seawall
     RoleSummary: "\uB192\uC774\uB85C \uD30C\uB3C4\uB97C \uB9C9\uB294 \uBCBD"
     TintHex: '#B89260'
-    HotkeyLabel: 9
+    HotkeyLabel: 

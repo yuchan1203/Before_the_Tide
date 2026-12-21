@@ -11,6 +11,7 @@ namespace BeforeTheTide.Water
 
         private BeachGrid _grid;
         private TideClock _clock;
+        private WaveDirector _waveDirector;
         private Transform _oceanTransform;
         private MeshFilter _landFilter;
         private Mesh _landMesh;
@@ -18,7 +19,22 @@ namespace BeforeTheTide.Water
         private Vector3[] _landVerts;
         private Color32[] _landColors;
         private int[] _landTris;
+
+        // 3D curling wave crest wall
+        private GameObject _waveWallGo;
+        private Mesh _waveWallMesh;
+        private Vector3[] _wallVerts;
+        private Color32[] _wallColors;
+        private int[] _wallTris;
+        private const int WallSegX = 48;
+        private const int WallRings = 7;
+
         private bool _initialized;
+
+        public void SetWaveDirector(WaveDirector wd)
+        {
+            _waveDirector = wd;
+        }
 
         public void Initialize(BeachGrid grid, TideClock clock, Transform oceanTransform, MeshFilter landFilter, Material oceanMat, Material landMat)
         {
@@ -71,7 +87,49 @@ namespace BeforeTheTide.Water
                     lmr.sharedMaterial = landMat;
             }
 
+            BuildWaveCrestWall(landMat);
             _initialized = true;
+        }
+
+        private void BuildWaveCrestWall(Material landMat)
+        {
+            if (_waveWallGo != null) Destroy(_waveWallGo);
+            _waveWallGo = new GameObject("WaveCrestWall", typeof(MeshFilter), typeof(MeshRenderer));
+            _waveWallGo.transform.SetParent(transform, false);
+            var mr = _waveWallGo.GetComponent<MeshRenderer>();
+            if (landMat != null) mr.sharedMaterial = landMat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+
+            int vx = WallSegX + 1;
+            _wallVerts = new Vector3[vx * WallRings];
+            _wallColors = new Color32[vx * WallRings];
+            _wallTris = new int[WallSegX * (WallRings - 1) * 6];
+
+            int ti = 0;
+            for (int r = 0; r < WallRings - 1; r++)
+            {
+                for (int x = 0; x < WallSegX; x++)
+                {
+                    int i0 = r * vx + x;
+                    int i1 = i0 + 1;
+                    int i2 = i0 + vx;
+                    int i3 = i2 + 1;
+                    _wallTris[ti++] = i0;
+                    _wallTris[ti++] = i2;
+                    _wallTris[ti++] = i1;
+                    _wallTris[ti++] = i2;
+                    _wallTris[ti++] = i3;
+                    _wallTris[ti++] = i1;
+                }
+            }
+
+            _waveWallMesh = new Mesh { name = "WaveCrestWallMesh" };
+            _waveWallMesh.MarkDynamic();
+            UpdateWaveCrestWallGeometry(16f, 24f, 0f, 1f, 0f, false);
+            _waveWallMesh.SetTriangles(_wallTris, 0, true);
+            _waveWallGo.GetComponent<MeshFilter>().sharedMesh = _waveWallMesh;
+            _waveWallGo.SetActive(false);
         }
 
         private static Mesh BuildOceanPlaneMesh(int segX, int segZ, float width, float depth)
@@ -133,6 +191,87 @@ namespace BeforeTheTide.Water
             }
 
             UpdateLandWaterMesh();
+            UpdateWaveCrestWall();
+        }
+
+        private void UpdateWaveCrestWall()
+        {
+            if (_waveWallGo == null || _waveDirector == null) return;
+            var phase = _waveDirector.Phase;
+            if (phase == WavePhase.Idle)
+            {
+                if (_waveWallGo.activeSelf) _waveWallGo.SetActive(false);
+                return;
+            }
+
+            if (!_waveWallGo.activeSelf) _waveWallGo.SetActive(true);
+
+            var spec = _waveDirector.CurrentWave;
+            float minX = _grid.ActiveMinX - 1.5f;
+            float maxX = _grid.ActiveMaxX + 2.5f;
+            float baseHeight = Mathf.Clamp(spec.HeightCm * 0.022f, 0.42f, 2.5f);
+            bool isBoss = spec.IsBossWave || spec.IsGreatTide;
+
+            if (phase == WavePhase.Preview)
+            {
+                float p = _waveDirector.PreviewProgress01;
+                float h = baseHeight * Mathf.Lerp(0.18f, 0.85f, p);
+                float z = Mathf.Lerp(-2.6f, -1.6f, p);
+                float alpha = Mathf.Lerp(0.25f, 0.82f, p);
+                UpdateWaveCrestWallGeometry(minX, maxX, z, h, alpha, isBoss);
+            }
+            else
+            {
+                float p = _waveDirector.SurgeProgress01;
+                float targetZ = Mathf.Max(1.2f, _waveDirector.MaxFloodedRow + 0.65f);
+                float z = Mathf.Lerp(-1.6f, targetZ, Mathf.SmoothStep(0f, 1f, p));
+                float h = baseHeight * (p < 0.72f ? Mathf.Lerp(0.9f, 1.15f, p / 0.72f) : Mathf.Lerp(1.15f, 0.25f, (p - 0.72f) / 0.28f));
+                float alpha = p < 0.75f ? 0.92f : Mathf.Lerp(0.92f, 0f, (p - 0.75f) / 0.25f);
+                UpdateWaveCrestWallGeometry(minX, maxX, z, h, alpha, isBoss);
+            }
+        }
+
+        private void UpdateWaveCrestWallGeometry(float minX, float maxX, float zFront, float height, float alpha, bool bossTint)
+        {
+            float baseY = _clock != null ? _clock.SeaLevelCm * _grid.CmToWorldY - 0.12f : -0.2f;
+            float slope = _grid != null ? _grid.SlopeCmPerRow * _grid.CmToWorldY : 0.1f;
+            float zGroundY = Mathf.Max(baseY, zFront * slope - 0.05f);
+            float now = Time.time;
+
+            // Profile curving from back tail -> crest lip -> curling foam front
+            float[] profZ = { -1.9f, -1.15f, -0.45f, 0.05f, 0.34f, 0.42f, 0.18f };
+            float[] profY = { 0.02f, 0.42f, 0.86f, 1.04f, 0.96f, 0.56f, 0.06f };
+            float[] foamMix = { 0.05f, 0.14f, 0.42f, 0.92f, 1.0f, 0.82f, 0.28f };
+
+            Color bodyCol = bossTint ? new Color(0.14f, 0.36f, 0.54f, alpha) : new Color(0.18f, 0.62f, 0.76f, alpha);
+            Color foamCol = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha * 1.1f));
+
+            int vx = WallSegX + 1;
+            for (int x = 0; x < vx; x++)
+            {
+                float fx = (float)x / WallSegX;
+                float px = Mathf.Lerp(minX, maxX, fx);
+                float ripple = Mathf.Sin(fx * 18f + now * 5.2f) * 0.16f + Mathf.Cos(fx * 9f - now * 3.1f) * 0.09f;
+                float edgeFade = Mathf.Sin(fx * Mathf.PI);
+                float localH = height * (0.68f + 0.32f * edgeFade) + ripple * 0.22f;
+
+                for (int r = 0; r < WallRings; r++)
+                {
+                    int i = r * vx + x;
+                    float z = zFront + profZ[r] * Mathf.Lerp(0.7f, 1.25f, Mathf.Clamp01(height * 0.5f)) + ripple * 0.35f;
+                    float y = zGroundY + profY[r] * localH;
+                    _wallVerts[i] = new Vector3(px, y, z);
+
+                    Color c = Color.Lerp(bodyCol, foamCol, foamMix[r]);
+                    c.a = Mathf.Clamp01(c.a * (0.35f + 0.65f * edgeFade));
+                    _wallColors[i] = c;
+                }
+            }
+
+            _waveWallMesh.SetVertices(_wallVerts);
+            _waveWallMesh.SetColors(_wallColors);
+            _waveWallMesh.RecalculateNormals();
+            _waveWallMesh.RecalculateBounds();
         }
 
         private void UpdateLandWaterMesh()

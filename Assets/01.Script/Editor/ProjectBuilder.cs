@@ -103,35 +103,38 @@ namespace BeforeTheTide.Editor
 
         private static DesignDatabaseSO BuildDesignDatabase()
         {
+            ClearFolderAssets(DataRoot + "/Upgrades");
+            ClearFolderAssets(DataRoot + "/Tides");
+
             var balance = CreateOrLoadSO<BalanceConfigSO>(DataRoot + "/BalanceConfig.asset", so => so.Data = new BalanceData());
 
             var buildings = new List<BuildingDefSO>
             {
-                MakeBuilding("mound", "모래 더미", 10f, 5, 0, 0, 1f, 1f, 15f, 0.1, 1f, 1, false, true, 0, false, false, false, false, false, 1, "", "가장 싸고 약한 벽", "#E9D5A8", "4"),
-                MakeBuilding("tower", "성탑", 15f, 20, 5, 0, 1.7f, 1.5f, 40f, 1.0, 1.8f, 3, true, false, 0, false, false, false, false, true, 1, "", "감탄의 주 원천", "#C8A26E", "5"),
-                MakeBuilding("wall", "성벽", 20f, 15, 3, 0, 1f, 1f, 60f, 0.3, 1f, 1, false, true, 0, false, false, false, false, false, 1, "", "오토타일 성벽(드래그)", "#C8A26E", "6"),
-                MakeBuilding("sand_gate", "성문", 25f, 35, 10, 0, 1f, 1f, 95f, 1.5, 1f, 1, false, false, 0, false, false, false, false, false, 1, "", "인접 탑·벽 감탄 +40%", "#F0CD7B", "7"),
-                MakeBuilding("trench", "도랑", -20f, 0, 0, 0, 1f, 1f, 999f, 0.05, 1f, 2, false, true, 8, false, false, false, false, true, 2, "", "파도 물 흡수(+8 모래)", "#9C7B52", "8"),
-                MakeBuilding("sandbag", "모래주머니", 15f, 10, 0, 0, 1f, 1f, 30f, 0.0, 1f, 1, false, true, 0, true, false, false, false, false, 3, "unlock_sandbag", "파도 1번 임시 방어", "#D8C9A3", ""),
-                MakeBuilding("seawall", "방파제", 25f, 60, 20, 0, 1.8f, 1.8f, 200f, 0.0, 1f, 2, true, true, 0, false, false, false, false, true, 3, "unlock_seawall", "높이로 파도를 막는 벽", "#B89260", "9"),
-                MakeBuilding("pier", "나무 부두", 12f, 45, 0, 35, 1f, 1f, 150f, 0.8, 1f, 1, false, true, 0, false, false, false, false, false, 3, "unlock_pier", "뒤쪽 3칸 피해 -35%", "#8C5E3C", "0"),
-                MakeBuilding("flag", "깃발", 0f, 0, 0, 30, 1f, 1f, 999f, 0.0, 1f, 1, false, false, 0, false, true, false, false, false, 4, "unlock_flag", "성탑 감탄 +20%", "#E8483B", ""),
-                MakeBuilding("house", "해변 캠프", 20f, 150, 40, 0, 1f, 1f, 120f, 5.0, 1f, 1, false, false, 0, false, false, false, false, false, 5, "unlock_house", "파라솔과 텐트 휴양지", "#C8A26E", ""),
-                MakeBuilding("drain", "배수로", -30f, 0, 0, 120, 1f, 1f, 999f, 0.0, 1f, 1, false, true, 0, false, false, false, true, false, 6, "unlock_drain", "바다 연결 시 초당 8 배수", "#6E7B85", ""),
-                MakeBuilding("shell_decor", "보물 장식", 0f, 0, 0, 50, 1f, 1f, 999f, 0.0, 1f, 1, false, false, 0, false, false, true, false, false, 7, "unlock_shell_decor", "주변 3x3 감탄 +10%", "#F6C744", ""),
-                MakeBuilding("lighthouse", "대등대", 120f, 8000, 1500, 1000, 1f, 1f, 800f, 150.0, 1f, 1, false, false, 0, false, false, false, false, false, 10, "unlock_lighthouse", "반경 4칸 피해 -40%!", "#E8483B", "")
+                MakeBuilding("mound", "모래 더미", 12f, 5, 0, 0, 1f, 1f, 20f, 0.1, 1f, 1, false, true, 0, false, false, false, false, false, 1, "", "가장 싸고 약한 벽", "#E9D5A8", ""),
+                MakeBuilding("wall", "성벽", 20f, 15, 3, 0, 1f, 1f, 65f, 0.3, 1f, 1, false, true, 0, false, false, false, false, false, 1, "unlock_water_wall", "오토타일 성벽", "#C8A26E", ""),
+                MakeBuilding("tower", "성탑", 15f, 20, 5, 0, 1.7f, 1.5f, 45f, 1.0, 1.8f, 3, true, false, 0, false, false, false, false, true, 1, "unlock_tower", "감탄의 주 원천", "#C8A26E", ""),
+                MakeBuilding("sand_gate", "성문", 25f, 35, 10, 0, 1f, 1f, 100f, 1.5, 1f, 1, false, false, 0, false, false, false, false, false, 1, "unlock_gate", "인접 탑과 벽 감탄 +40%", "#F0CD7B", ""),
+                MakeBuilding("trench", "도랑", -20f, 0, 0, 0, 1f, 1f, 999f, 0.05, 1f, 2, false, true, 8, false, false, false, false, true, 1, "unlock_trench", "파도 물 흡수(+모래)", "#9C7B52", ""),
+                MakeBuilding("sandbag", "모래주머니", 15f, 10, 0, 0, 1f, 1f, 34f, 0.0, 1f, 1, false, true, 0, true, false, false, false, false, 1, "unlock_sandbag", "파도 1번 임시 방어", "#D8C9A3", ""),
+                MakeBuilding("seawall", "방파제", 25f, 60, 20, 0, 1.8f, 1.8f, 210f, 0.0, 1f, 2, true, true, 0, false, false, false, false, true, 1, "unlock_seawall", "높이로 파도를 막는 벽", "#B89260", ""),
+                MakeBuilding("pier", "나무 부두", 12f, 45, 0, 35, 1f, 1f, 160f, 0.8, 1f, 1, false, true, 0, false, false, false, false, false, 1, "unlock_pier", "뒤쪽 3칸 피해 -35%", "#8C5E3C", ""),
+                MakeBuilding("flag", "깃발", 0f, 0, 0, 30, 1f, 1f, 999f, 0.0, 1f, 1, false, false, 0, false, true, false, false, false, 1, "unlock_flag", "성탑 감탄 +20%", "#E8483B", ""),
+                MakeBuilding("house", "해변 캠프", 20f, 150, 40, 0, 1f, 1f, 130f, 5.0, 1f, 1, false, false, 0, false, false, false, false, false, 1, "unlock_house", "파라솔과 텐트 휴양지", "#C8A26E", ""),
+                MakeBuilding("drain", "배수로", -30f, 0, 0, 120, 1f, 1f, 999f, 0.0, 1f, 1, false, true, 0, false, false, false, true, false, 1, "unlock_drain", "바다 연결 시 초당 8 배수", "#6E7B85", ""),
+                MakeBuilding("shell_decor", "보물 장식", 0f, 0, 0, 50, 1f, 1f, 999f, 0.0, 1f, 1, false, false, 0, false, false, true, false, false, 1, "unlock_shell_decor", "주변 3x3 감탄 +10%", "#F6C744", ""),
+                MakeBuilding("lighthouse", "대등대", 120f, 8000, 1500, 1000, 1f, 1f, 900f, 150.0, 1f, 1, false, false, 0, false, false, false, false, false, 1, "unlock_lighthouse", "반경 4칸 피해 -40%!", "#E8483B", "")
             };
 
             var tools = new List<ToolDefSO>
             {
                 MakeTool("hand", "맨손", ToolKind.Sand, 1, 0, false, false, 0),
                 MakeTool("trowel", "모종삽", ToolKind.Sand, 3, 10, false, false, 1),
-                MakeTool("toy_shovel", "장난감 삽 (도랑2칸)", ToolKind.Sand, 8, 40, true, false, 2),
+                MakeTool("toy_shovel", "장난감 삽", ToolKind.Sand, 8, 40, true, false, 2),
                 MakeTool("big_shovel", "큰 삽", ToolKind.Sand, 20, 200, true, false, 3),
                 MakeTool("wheelbarrow", "손수레", ToolKind.Sand, 60, 1000, true, false, 4),
                 MakeTool("two_hands", "두 손", ToolKind.Water, 1, 0, false, false, 0),
                 MakeTool("small_bucket", "작은 양동이", ToolKind.Water, 4, 15, false, false, 1),
-                MakeTool("big_bucket", "큰 양동이 (탑2층)", ToolKind.Water, 12, 80, false, true, 2),
+                MakeTool("big_bucket", "큰 양동이", ToolKind.Water, 12, 80, false, true, 2),
                 MakeTool("watering_can", "물뿌리개 통", ToolKind.Water, 35, 400, false, true, 3),
                 MakeTool("icebox", "아이스박스", ToolKind.Water, 100, 2000, false, true, 4)
             };
@@ -140,54 +143,72 @@ namespace BeforeTheTide.Editor
             {
                 MakeHelper("brother", "동생", HelperRole.SandPerSec, 0.6, 8, 0, 1, "모래 +0.6/초", "#F6C744"),
                 MakeHelper("friend", "친구", HelperRole.WaterPerSec, 0.3, 20, 0, 1, "물 +0.3/초", "#5BBCC4"),
-                MakeHelper("cousin", "사촌 언니", HelperRole.RepairHpPerSec, 3.0, 150, 0, 3, "자동 수리 3/초", "#E68AC3"),
-                MakeHelper("dad", "아빠", HelperRole.SandPerSec, 6.0, 600, 0, 6, "모래 +6/초", "#3E7BB6"),
-                MakeHelper("grandma", "할머니", HelperRole.NewBuildHpBonusPercent, 15.0, 1500, 5, 8, "신축 내구 +15%", "#E8483B")
+                MakeHelper("cousin", "사촌 언니", HelperRole.RepairHpPerSec, 3.0, 150, 0, 5, "자동 수리 3/초", "#E68AC3"),
+                MakeHelper("dad", "아빠", HelperRole.SandPerSec, 6.0, 600, 0, 15, "모래 +6/초", "#3E7BB6"),
+                MakeHelper("grandma", "할머니", HelperRole.NewBuildHpBonusPercent, 15.0, 1500, 5, 25, "신축 내구 +15%", "#E8483B")
             };
 
+            // 39-node radial 2D skill tree: Root -> 4 branches (Build / Gather / Defend / Explore)
             var upgrades = new List<UpgradeDefSO>
             {
-                // Broaden
-                MakeUpgrade("long_ebb", UpgradeBranch.Broaden, "긴 썰물", "밀물 시계 +1.5분", 4, 1.6f, null, 10, 1, "", 0, 0, false, UpgradeEffectType.LongEbb, 90f),
-                MakeUpgrade("early_start", UpgradeBranch.Broaden, "일찍 일어나기", "시작 모래/물 2배 증가", 3, 2.0f, null, 8, 1, "", 0, 0, false, UpgradeEffectType.EarlyStart, 1f),
-                MakeUpgrade("strong_hands", UpgradeBranch.Broaden, "튼튼한 손", "클릭 퍼기·물 긷기 x1.5", 3, 1.8f, null, 10, 1, "", 0, 0, false, UpgradeEffectType.StrongHands, 1.5f),
-                MakeUpgrade("neighbor_friends", UpgradeBranch.Broaden, "동네 친구들", "시작 시 동생·친구 +1명", 6, 1.8f, null, 5, 2, "", 0, 0, false, UpgradeEffectType.NeighborFriends, 1f),
-                MakeUpgrade("beach_expand", UpgradeBranch.Broaden, "해변 넓히기", "해변 A→B→C→D 확장", 5, 1f, new[] { 5, 30, 120, 400 }, 3, 1, "", 0, 0, false, UpgradeEffectType.BeachExpand, 1f),
-                // Heighten
-                MakeUpgrade("foundation", UpgradeBranch.Heighten, "기초 다지기", "성탑·방파제 최대 층 +1", 5, 2.2f, null, 6, 1, "", 0, 0, false, UpgradeEffectType.Foundation, 1f),
-                MakeUpgrade("wet_sand_secret", UpgradeBranch.Heighten, "젖은 모래 비법", "모든 구조물 내구도 x1.25", 4, 1.9f, null, 8, 1, "", 0, 0, false, UpgradeEffectType.WetSandSecret, 1.25f),
-                MakeUpgrade("spectator_rumor", UpgradeBranch.Heighten, "구경꾼 소문", "감탄 합계 x1.3", 6, 1.9f, null, 8, 1, "", 0, 3, false, UpgradeEffectType.SpectatorRumor, 1.3f),
-                MakeUpgrade("unlock_house", UpgradeBranch.Heighten, "모래 집 해금", "모래 집 건설 가능", 15, 1f, null, 1, 1, "", 1, 0, false, UpgradeEffectType.UnlockBuilding, 1f, "house"),
-                MakeUpgrade("unlock_flag", UpgradeBranch.Heighten, "깃발 해금", "성탑 깃발(+20%) 해금", 8, 1f, null, 1, 1, "", 0, 0, false, UpgradeEffectType.UnlockBuilding, 1f, "flag"),
-                MakeUpgrade("unlock_shell_decor", UpgradeBranch.Heighten, "조개 장식 해금", "3x3 감탄 장식 해금", 40, 1f, null, 1, 1, "unlock_flag", 0, 0, false, UpgradeEffectType.UnlockBuilding, 1f, "shell_decor"),
-                MakeUpgrade("unlock_lighthouse", UpgradeBranch.Heighten, "등대 해금", "해변 도시 등대 해금", 300, 1f, null, 1, 1, "", 3, 0, false, UpgradeEffectType.UnlockBuilding, 1f, "lighthouse"),
-                // Defend
-                MakeUpgrade("read_sea", UpgradeBranch.Defend, "바다 읽기", "Lv1 예고선 · Lv2 수치", 3, 1f, new[] { 3, 12 }, 2, 1, "", 0, 0, false, UpgradeEffectType.ReadSea, 1f),
-                MakeUpgrade("unlock_sandbag", UpgradeBranch.Defend, "모래주머니 해금", "임시 방어 모래주머니", 6, 1f, null, 1, 1, "", 0, 0, false, UpgradeEffectType.UnlockBuilding, 1f, "sandbag"),
-                MakeUpgrade("unlock_seawall", UpgradeBranch.Defend, "방파제 해금", "영구 방어 방파제 해금", 10, 1f, null, 1, 1, "", 0, 0, false, UpgradeEffectType.UnlockBuilding, 1f, "seawall"),
-                MakeUpgrade("unlock_drain", UpgradeBranch.Defend, "배수로 해금", "물웅덩이 고속 배수", 25, 1f, null, 1, 1, "unlock_seawall", 0, 0, false, UpgradeEffectType.UnlockBuilding, 1f, "drain"),
-                MakeUpgrade("unlock_pier", UpgradeBranch.Defend, "나무 부두 해금", "뒤쪽 3칸 피해 -35%", 8, 1f, null, 1, 1, "", 0, 0, false, UpgradeEffectType.UnlockBuilding, 1f, "pier"),
-                MakeUpgrade("lucky_bottle", UpgradeBranch.Defend, "행운의 유리병", "파도 표류병 확률·보상 +", 6, 1.9f, null, 5, 1, "", 0, 0, false, UpgradeEffectType.LuckyBottle, 1f),
-                MakeUpgrade("shell_eye", UpgradeBranch.Defend, "조개 눈썰미", "파도 조개 드롭 +50%", 5, 1.8f, null, 5, 1, "", 0, 0, false, UpgradeEffectType.ShellEye, 0.5f),
-                MakeUpgrade("sea_glass_lens", UpgradeBranch.Defend, "바다유리 돋보기", "정산 바다유리 +10%", 10, 2.0f, null, 5, 4, "", 0, 0, false, UpgradeEffectType.SeaGlassLens, 0.1f),
-                // Ending
-                MakeUpgrade("prepare_great_tide", UpgradeBranch.Ending, "대조수 준비", "마지막 12판(대조수) 열기", 0, 1f, null, 1, 1, "", 3, 0, true, UpgradeEffectType.PrepareGreatTide, 1f)
+                // Root
+                MakeNode("core_seed", UpgradeBranch.Root, "본성의 씨앗", "4갈래 스킬 트리와 연구 개방", 3, 1f, null, 1, 1, "", 0, 0, UpgradeEffectType.UnlockAction, 1f, true, 0f, 0f, "[시작]"),
+
+                // Branch 1: Build (UP: +Y)
+                MakeNode("unlock_water_wall", UpgradeBranch.Build, "물 긷기 & 성벽", "물 자원과 성벽 건설 해금", 4, 1f, null, 1, 1, "core_seed", 0, 0, UpgradeEffectType.UnlockBuilding, 1f, true, 0f, 108f, "[행동]", "wall"),
+                MakeNode("unlock_tower", UpgradeBranch.Build, "성탑", "높이 쌓는 감탄의 주 원천", 8, 1f, null, 1, 1, "unlock_water_wall", 0, 0, UpgradeEffectType.UnlockBuilding, 1f, true, -155f, 202f, "[행동]", "tower"),
+                MakeNode("unlock_gate", UpgradeBranch.Build, "성문", "인접 탑과 벽 감탄 +40%", 18, 1f, null, 1, 1, "unlock_water_wall", 0, 0, UpgradeEffectType.UnlockBuilding, 1f, true, 155f, 202f, "[행동]", "sand_gate"),
+                MakeNode("wet_sand_secret", UpgradeBranch.Build, "젖은 모래 비법", "모든 구조물 내구도 x1.25", 5, 1.85f, null, 8, 1, "unlock_water_wall", 0, 0, UpgradeEffectType.WetSandSecret, 1.25f, false, 0f, 295f, "[강화]"),
+                MakeNode("foundation", UpgradeBranch.Build, "기초 다지기", "성탑과 방파제 최대 층 +1", 7, 2.1f, null, 6, 1, "unlock_tower", 0, 0, UpgradeEffectType.Foundation, 1f, false, -265f, 305f, "[강화]"),
+                MakeNode("unlock_flag", UpgradeBranch.Build, "깃발 꽂기", "성탑 감탄 +20% 부착", 14, 1f, null, 1, 1, "unlock_tower", 0, 0, UpgradeEffectType.UnlockBuilding, 1f, true, -130f, 392f, "[행동]", "flag"),
+                MakeNode("unlock_house", UpgradeBranch.Build, "해변 캠프", "휴양지 감탄 +5/초", 28, 1f, null, 1, 1, "unlock_gate", 1, 0, UpgradeEffectType.UnlockBuilding, 1f, true, 185f, 345f, "[행동]", "house"),
+                MakeNode("unlock_shell_decor", UpgradeBranch.Build, "보물 장식", "주변 3x3 감탄 +10%", 42, 1f, null, 1, 1, "unlock_flag", 2, 0, UpgradeEffectType.UnlockBuilding, 1f, true, -130f, 488f, "[행동]", "shell_decor"),
+                MakeNode("unlock_lighthouse", UpgradeBranch.Build, "대등대", "반경 4칸 파도 피해 -40%", 220, 1f, null, 1, 1, "unlock_shell_decor", 3, 0, UpgradeEffectType.UnlockBuilding, 1f, true, 25f, 558f, "[행동]", "lighthouse"),
+
+                // Branch 2: Gather (LEFT: -X)
+                MakeNode("strong_hands", UpgradeBranch.Gather, "튼튼한 손", "모래/물 클릭량 x1.5", 4, 1.75f, null, 10, 1, "core_seed", 0, 0, UpgradeEffectType.StrongHands, 1.5f, false, -190f, 0f, "[강화]"),
+                MakeNode("unlock_hold_dig", UpgradeBranch.Gather, "연속 모래 퍼기", "마우스 홀드로 연속 채집", 6, 1f, null, 1, 1, "strong_hands", 0, 0, UpgradeEffectType.UnlockAction, 1f, true, -365f, 82f, "[행동]"),
+                MakeNode("unlock_drag_build", UpgradeBranch.Gather, "드래그 건설", "성벽과 도랑을 드래그로 시공", 9, 1f, null, 1, 1, "strong_hands", 0, 0, UpgradeEffectType.UnlockAction, 1f, true, -365f, -82f, "[행동]"),
+                MakeNode("early_start", UpgradeBranch.Gather, "일찍 일어나기", "시작 모래/물 지원 증가", 4, 1.85f, null, 8, 1, "unlock_hold_dig", 0, 0, UpgradeEffectType.EarlyStart, 1f, false, -535f, 152f, "[강화]"),
+                MakeNode("unlock_helpers", UpgradeBranch.Gather, "일꾼 부르기", "우측 접이식 일꾼 위젯 해금", 10, 1f, null, 1, 1, "unlock_hold_dig", 0, 0, UpgradeEffectType.UnlockAction, 1f, true, -545f, 0f, "[행동]"),
+                MakeNode("neighbor_friends", UpgradeBranch.Gather, "동네 친구들", "시작 시 동생/친구 +1명", 12, 1.8f, null, 5, 1, "unlock_helpers", 0, 0, UpgradeEffectType.NeighborFriends, 1f, false, -715f, 76f, "[강화]"),
+                MakeNode("spectator_rumor", UpgradeBranch.Gather, "구경꾼 소문", "총 감탄 합계 x1.3", 12, 1.9f, null, 8, 1, "unlock_helpers", 0, 2, UpgradeEffectType.SpectatorRumor, 1.3f, false, -715f, -66f, "[강화]"),
+                MakeNode("unlock_equipment", UpgradeBranch.Gather, "장비 상점", "삽과 양동이 상위 장비 해금", 14, 1f, null, 1, 1, "unlock_drag_build", 0, 0, UpgradeEffectType.UnlockAction, 1f, true, -545f, -152f, "[행동]"),
+                MakeNode("skill_rapid_tamp", UpgradeBranch.Gather, "빠른 다지기 [Z]", "전체 45% 수리 + 5초 피해 50% 감소", 16, 1f, null, 1, 1, "unlock_drag_build", 0, 0, UpgradeEffectType.UnlockActiveSkill, 1f, true, -360f, -196f, "[스킬]"),
+
+                // Branch 3: Defend (RIGHT: +X)
+                MakeNode("core_shield", UpgradeBranch.Defend, "본성 방패", "본성 최대 HP x1.3", 4, 1.8f, null, 8, 1, "core_seed", 0, 0, UpgradeEffectType.CoreShield, 1.3f, false, 190f, 0f, "[강화]"),
+                MakeNode("unlock_trench", UpgradeBranch.Defend, "도랑 파기", "파도 물 흡수 + 모래 환급", 7, 1f, null, 1, 1, "core_shield", 0, 0, UpgradeEffectType.UnlockBuilding, 1f, true, 365f, 82f, "[행동]", "trench"),
+                MakeNode("unlock_sandbag", UpgradeBranch.Defend, "모래주머니", "값싼 임시 방어벽", 9, 1f, null, 1, 1, "core_shield", 0, 0, UpgradeEffectType.UnlockBuilding, 1f, true, 365f, -82f, "[행동]", "sandbag"),
+                MakeNode("long_ebb", UpgradeBranch.Defend, "긴 썰물", "파도 간격 +2.5초 증가", 8, 1.7f, null, 8, 1, "unlock_trench", 0, 0, UpgradeEffectType.LongEbb, 2.5f, false, 365f, 200f, "[강화]"),
+                MakeNode("deep_trench", UpgradeBranch.Defend, "깊은 도랑", "도랑 깊이/모래 환급 증가", 8, 1.85f, null, 5, 1, "unlock_trench", 0, 0, UpgradeEffectType.DeepTrench, 1f, false, 535f, 152f, "[강화]"),
+                MakeNode("unlock_seawall", UpgradeBranch.Defend, "방파제", "높이로 파도를 막는 단단한 벽", 16, 1f, null, 1, 1, "unlock_trench", 0, 0, UpgradeEffectType.UnlockBuilding, 1f, true, 545f, 0f, "[행동]", "seawall"),
+                MakeNode("unlock_drain", UpgradeBranch.Defend, "배수로", "바다 연결 시 고속 배수", 28, 1f, null, 1, 1, "unlock_seawall", 1, 0, UpgradeEffectType.UnlockBuilding, 1f, true, 715f, 76f, "[행동]", "drain"),
+                MakeNode("fast_drain", UpgradeBranch.Defend, "빠른 물길", "배수/스며들기 속도 +35%", 14, 1.9f, null, 5, 1, "unlock_drain", 0, 0, UpgradeEffectType.FastDrain, 0.35f, false, 715f, -64f, "[강화]"),
+                MakeNode("unlock_pier", UpgradeBranch.Defend, "나무 부두", "뒤쪽 3칸 피해 -35%", 18, 1f, null, 1, 1, "unlock_sandbag", 0, 0, UpgradeEffectType.UnlockBuilding, 1f, true, 545f, -152f, "[행동]", "pier"),
+                MakeNode("strong_wall", UpgradeBranch.Defend, "단단한 성벽", "모든 파도 피해 -6%", 10, 1.85f, null, 6, 1, "unlock_sandbag", 0, 0, UpgradeEffectType.StrongWall, 0.06f, false, 365f, -196f, "[강화]"),
+
+                // Branch 4: Explore (DOWN: -Y)
+                MakeNode("unlock_shells", UpgradeBranch.Explore, "조개 줍기", "파도 뒤 조개와 표류병 해금", 5, 1f, null, 1, 1, "core_seed", 0, 0, UpgradeEffectType.UnlockAction, 1f, true, 0f, -108f, "[행동]"),
+                MakeNode("unlock_sweep", UpgradeBranch.Explore, "자석 쓸어담기", "커서 이동으로 조개 자동 수집", 8, 1f, null, 1, 1, "unlock_shells", 0, 0, UpgradeEffectType.UnlockAction, 1f, true, -155f, -206f, "[행동]"),
+                MakeNode("shell_eye", UpgradeBranch.Explore, "조개 눈썰미", "파도 조개 드롭 +50%", 7, 1.8f, null, 5, 1, "unlock_shells", 0, 0, UpgradeEffectType.ShellEye, 0.5f, false, 155f, -206f, "[강화]"),
+                MakeNode("sweep_radius", UpgradeBranch.Explore, "넓은 손길", "쓸어담기 반경 +1칸", 14, 2.0f, null, 2, 1, "unlock_sweep", 0, 0, UpgradeEffectType.SweepRadius, 1f, false, -195f, -315f, "[강화]"),
+                MakeNode("unlock_fever", UpgradeBranch.Explore, "피버 타임", "10초 동안 모든 생산 x2", 16, 1f, null, 1, 1, "unlock_shells", 0, 0, UpgradeEffectType.UnlockAction, 1f, true, 0f, -305f, "[행동]"),
+                MakeNode("skill_wave_breaker", UpgradeBranch.Explore, "파도 가르개 [X]", "현재/다음 파도 위력 40% 약화", 20, 1f, null, 1, 1, "shell_eye", 0, 0, UpgradeEffectType.UnlockActiveSkill, 1f, true, 195f, -315f, "[스킬]"),
+                MakeNode("read_sea", UpgradeBranch.Explore, "바다 읽기", "Lv1 예고선 / Lv2 위험 등급", 10, 1f, new[] { 10, 26 }, 2, 1, "unlock_fever", 0, 0, UpgradeEffectType.ReadSea, 1f, true, -168f, -418f, "[행동]"),
+                MakeNode("unlock_call_wave", UpgradeBranch.Explore, "조기 파도 호출", "[지금 오기] 보너스 +50%", 14, 1f, null, 1, 1, "unlock_fever", 0, 0, UpgradeEffectType.UnlockAction, 1f, true, 0f, -418f, "[행동]"),
+                MakeNode("sea_glass_lens", UpgradeBranch.Explore, "바다유리 돋보기", "정산 바다유리 +12%", 12, 1.95f, null, 5, 1, "shell_eye", 0, 0, UpgradeEffectType.SeaGlassLens, 0.12f, false, 168f, -418f, "[강화]"),
+                MakeNode("lucky_bottle", UpgradeBranch.Explore, "행운의 유리병", "표류병 확률과 보상 증가", 16, 1.9f, null, 5, 1, "unlock_call_wave", 0, 0, UpgradeEffectType.LuckyBottle, 1f, false, 0f, -514f, "[강화]")
             };
 
+            // 5 coastal time-of-day tier themes (S1-10 / S11-20 / S21-30 / S31-40 / S41-50)
             var tides = new List<TideDefSO>
             {
-                MakeTide(1, "1번째 밀물", "퍼기·더미·성탑·성벽", "#C9E8F6", "#FFF5DE", "#DCEAF0", 42f, -30f, 1.85f, 20, false),
-                MakeTide(2, "2번째 밀물", "도랑 파기 해금!", "#BFE3F4", "#FFF3D6", "#D9E8EF", 44f, -26f, 1.90f, 30, false),
-                MakeTide(3, "3번째 밀물", "방파제·모래주머니·사촌 언니", "#B0DDF4", "#FFF2CE", "#D4E6F0", 48f, -22f, 1.95f, 45, false),
-                MakeTide(4, "4번째 밀물", "깃발·바다 읽기", "#A2D8F2", "#FFF8DF", "#D3E7F2", 52f, -18f, 2.00f, 70, false),
-                MakeTide(5, "5번째 밀물", "모래 집과 마을", "#99D4F2", "#FFFBE8", "#D6E9F4", 56f, -12f, 2.05f, 100, false),
-                MakeTide(6, "6번째 밀물", "아빠 일꾼·배수로", "#8FD0F0", "#FFFFFF", "#D8ECF6", 60f, -6f, 2.10f, 140, false),
-                MakeTide(7, "7번째 밀물", "조개 장식", "#99CEF0", "#FFF8E4", "#DBEAF0", 54f, 8f, 2.05f, 190, false),
-                MakeTide(8, "8번째 밀물", "할머니와 오후의 햇살", "#B8D3E6", "#FFE8BF", "#DFD8CC", 44f, 22f, 1.95f, 250, false),
-                MakeTide(9, "9번째 밀물", "해변 D 모래 도시", "#E5B698", "#FFD19C", "#D5BFAF", 34f, 36f, 1.85f, 320, false),
-                MakeTide(10, "10번째 밀물", "등대 건설 해금", "#EA9E80", "#FFBA82", "#C9A6A0", 26f, 46f, 1.75f, 400, false),
-                MakeTide(11, "11번째 밀물", "노을과 대조수 예고", "#B87A96", "#FF9A68", "#A08098", 18f, 56f, 1.55f, 480, false),
-                MakeTide(12, "12번째 대조수", "마지막 대조수와 엔딩!", "#34406B", "#FFAB73", "#5B6488", 16f, 64f, 1.25f, 0, true)
+                MakeTide(1, "아기 모래사장", "따뜻한 아침 해변", "#C9E8F6", "#FFF5DE", "#DCEAF0", 46f, -26f, 1.85f, 20, false),
+                MakeTide(2, "햇살 만", "맑은 오전 해변", "#A6DCF5", "#FFF9E4", "#D6EBF4", 52f, -18f, 1.98f, 120, false),
+                MakeTide(3, "조개 해변", "눈부신 한낮 해변", "#88CCF0", "#FFFFFF", "#D8ECF6", 58f, -6f, 2.08f, 350, false),
+                MakeTide(4, "노을 곶", "붉은 노을빛 해안", "#D89488", "#FFB078", "#C8A4A0", 28f, 40f, 1.72f, 800, false),
+                MakeTide(5, "별빛 대조수 해안", "밤바다와 등대의 수호", "#28365E", "#FFAE78", "#505A80", 18f, 58f, 1.28f, 1500, true)
             };
 
             var tips = CreateOrLoadSO<TipCatalogSO>(DataRoot + "/Tips.asset", so =>
@@ -374,7 +395,7 @@ namespace BeforeTheTide.Editor
             });
         }
 
-        private static UpgradeDefSO MakeUpgrade(string id, UpgradeBranch branch, string name, string desc, int baseCost, float growth, int[] fixedCosts, int maxLv, int minTide, string reqUpg, int reqBeach, int reqFloor, bool reqLh, UpgradeEffectType eff, float effVal, string targetId = "")
+        private static UpgradeDefSO MakeNode(string id, UpgradeBranch branch, string name, string desc, int baseCost, float growth, int[] fixedCosts, int maxLv, int minStage, string reqUpg, int reqBeach, int reqFloor, UpgradeEffectType eff, float effVal, bool isAction, float treeX, float treeY, string iconTag, string targetId = "")
         {
             return CreateOrLoadSO<UpgradeDefSO>($"{DataRoot}/Upgrades/{id}.asset", so =>
             {
@@ -382,11 +403,23 @@ namespace BeforeTheTide.Editor
                 {
                     Id = id, Branch = branch, DisplayName = name, Description = desc,
                     BaseCost = baseCost, CostGrowth = growth, FixedCosts = fixedCosts, MaxLevel = maxLv,
-                    MinTide = minTide, RequiresUpgradeId = reqUpg, RequiresBeachLevel = reqBeach,
-                    RequiresTowerFloor = reqFloor, RequiresLighthouseBuilt = reqLh,
-                    EffectType = eff, EffectValue = effVal, TargetId = targetId
+                    MinTide = minStage, RequiresUpgradeId = reqUpg, RequiresBeachLevel = reqBeach,
+                    RequiresTowerFloor = reqFloor, RequiresLighthouseBuilt = false,
+                    EffectType = eff, EffectValue = effVal, TargetId = targetId,
+                    IsActionUnlock = isAction, TreeX = treeX, TreeY = treeY, IconTag = iconTag
                 };
             });
+        }
+
+        private static void ClearFolderAssets(string folderPath)
+        {
+            if (!AssetDatabase.IsValidFolder(folderPath)) return;
+            var guids = AssetDatabase.FindAssets("", new[] { folderPath });
+            for (int i = 0; i < guids.Length; i++)
+            {
+                string p = AssetDatabase.GUIDToAssetPath(guids[i]);
+                if (!string.IsNullOrEmpty(p)) AssetDatabase.DeleteAsset(p);
+            }
         }
 
         private static TideDefSO MakeTide(int num, string title, string unlock, string skyHex, string sunHex, string ambHex, float pitch, float yaw, float intensity, int targetGlass, bool night)

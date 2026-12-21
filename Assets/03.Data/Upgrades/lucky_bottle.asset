@@ -14,18 +14,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.UpgradeDefSO
   Data:
     Id: lucky_bottle
-    Branch: 2
+    Branch: 4
     DisplayName: "\uD589\uC6B4\uC758 \uC720\uB9AC\uBCD1"
-    Description: "\uD30C\uB3C4 \uD45C\uB958\uBCD1 \uD655\uB960\xB7\uBCF4\uC0C1 +"
-    BaseCost: 6
+    Description: "\uD45C\uB958\uBCD1 \uD655\uB960\uACFC \uBCF4\uC0C1 \uC99D\uAC00"
+    BaseCost: 16
     CostGrowth: 1.9
     FixedCosts: 
     MaxLevel: 5
     MinTide: 1
-    RequiresUpgradeId: 
+    RequiresUpgradeId: unlock_call_wave
     RequiresBeachLevel: 0
     RequiresTowerFloor: 0
     RequiresLighthouseBuilt: 0
     EffectType: 13
     EffectValue: 1
     TargetId: 
+    IsActionUnlock: 0
+    TreeX: 0
+    TreeY: -514
+    IconTag: "[\uAC15\uD654]"

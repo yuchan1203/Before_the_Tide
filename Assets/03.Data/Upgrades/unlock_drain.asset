@@ -14,18 +14,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.UpgradeDefSO
   Data:
     Id: unlock_drain
-    Branch: 2
-    DisplayName: "\uBC30\uC218\uB85C \uD574\uAE08"
-    Description: "\uBB3C\uC6C5\uB369\uC774 \uACE0\uC18D \uBC30\uC218"
-    BaseCost: 25
+    Branch: 3
+    DisplayName: "\uBC30\uC218\uB85C"
+    Description: "\uBC14\uB2E4 \uC5F0\uACB0 \uC2DC \uACE0\uC18D \uBC30\uC218"
+    BaseCost: 28
     CostGrowth: 1
     FixedCosts: 
     MaxLevel: 1
     MinTide: 1
     RequiresUpgradeId: unlock_seawall
-    RequiresBeachLevel: 0
+    RequiresBeachLevel: 1
     RequiresTowerFloor: 0
     RequiresLighthouseBuilt: 0
     EffectType: 8
     EffectValue: 1
     TargetId: drain
+    IsActionUnlock: 1
+    TreeX: 715
+    TreeY: 76
+    IconTag: "[\uD589\uB3D9]"

@@ -15,17 +15,21 @@ MonoBehaviour:
   Data:
     Id: unlock_shell_decor
     Branch: 1
-    DisplayName: "\uC870\uAC1C \uC7A5\uC2DD \uD574\uAE08"
-    Description: "3x3 \uAC10\uD0C4 \uC7A5\uC2DD \uD574\uAE08"
-    BaseCost: 40
+    DisplayName: "\uBCF4\uBB3C \uC7A5\uC2DD"
+    Description: "\uC8FC\uBCC0 3x3 \uAC10\uD0C4 +10%"
+    BaseCost: 42
     CostGrowth: 1
     FixedCosts: 
     MaxLevel: 1
     MinTide: 1
     RequiresUpgradeId: unlock_flag
-    RequiresBeachLevel: 0
+    RequiresBeachLevel: 2
     RequiresTowerFloor: 0
     RequiresLighthouseBuilt: 0
     EffectType: 8
     EffectValue: 1
     TargetId: shell_decor
+    IsActionUnlock: 1
+    TreeX: -130
+    TreeY: 488
+    IconTag: "[\uD589\uB3D9]"

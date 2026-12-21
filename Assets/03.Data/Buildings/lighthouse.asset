@@ -21,7 +21,7 @@ MonoBehaviour:
     BaseShellCost: 1000
     SandCostGrowth: 1
     WaterCostGrowth: 1
-    HpPerLevel: 800
+    HpPerLevel: 900
     AppealBase: 150
     AppealGrowth: 1
     BaseMaxLevel: 1
@@ -35,7 +35,7 @@ MonoBehaviour:
     IsGate: 0
     IsPier: 0
     IsStackable: 0
-    UnlockTide: 10
+    UnlockTide: 1
     UnlockUpgradeId: unlock_lighthouse
     RoleSummary: "\uBC18\uACBD 4\uCE78 \uD53C\uD574 -40%!"
     TintHex: '#E8483B'

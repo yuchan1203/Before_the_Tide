@@ -14,18 +14,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.UpgradeDefSO
   Data:
     Id: spectator_rumor
-    Branch: 1
+    Branch: 2
     DisplayName: "\uAD6C\uACBD\uAFBC \uC18C\uBB38"
-    Description: "\uAC10\uD0C4 \uD569\uACC4 x1.3"
-    BaseCost: 6
+    Description: "\uCD1D \uAC10\uD0C4 \uD569\uACC4 x1.3"
+    BaseCost: 12
     CostGrowth: 1.9
     FixedCosts: 
     MaxLevel: 8
     MinTide: 1
-    RequiresUpgradeId: 
+    RequiresUpgradeId: unlock_helpers
     RequiresBeachLevel: 0
-    RequiresTowerFloor: 3
+    RequiresTowerFloor: 2
     RequiresLighthouseBuilt: 0
     EffectType: 7
     EffectValue: 1.3
     TargetId: 
+    IsActionUnlock: 0
+    TreeX: -715
+    TreeY: -66
+    IconTag: "[\uAC15\uD654]"

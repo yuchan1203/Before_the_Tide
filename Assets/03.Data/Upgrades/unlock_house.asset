@@ -15,17 +15,21 @@ MonoBehaviour:
   Data:
     Id: unlock_house
     Branch: 1
-    DisplayName: "\uBAA8\uB798 \uC9D1 \uD574\uAE08"
-    Description: "\uBAA8\uB798 \uC9D1 \uAC74\uC124 \uAC00\uB2A5"
-    BaseCost: 15
+    DisplayName: "\uD574\uBCC0 \uCEA0\uD504"
+    Description: "\uD734\uC591\uC9C0 \uAC10\uD0C4 +5/\uCD08"
+    BaseCost: 28
     CostGrowth: 1
     FixedCosts: 
     MaxLevel: 1
     MinTide: 1
-    RequiresUpgradeId: 
+    RequiresUpgradeId: unlock_gate
     RequiresBeachLevel: 1
     RequiresTowerFloor: 0
     RequiresLighthouseBuilt: 0
     EffectType: 8
     EffectValue: 1
     TargetId: house
+    IsActionUnlock: 1
+    TreeX: 185
+    TreeY: 345
+    IconTag: "[\uD589\uB3D9]"

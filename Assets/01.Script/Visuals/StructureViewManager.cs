@@ -12,12 +12,26 @@ namespace BeforeTheTide.Visuals
             public GameObject Root;
             public string Signature;
             public float SpawnAnimTimer;
+            public float HitRecoilTimer;
             public GameObject HpBarRoot;
             public Transform HpBarFill;
+            public Transform HpBarGhost;
+            public MeshRenderer HpBarFillRend;
+            public float GhostRatio = 1f;
+            public bool IsCoreCastle;
             public Transform LighthouseBeam;
             public bool IsDamagedMat;
             public string StructureId;
             public int Level;
+        }
+
+        private class FlyingPickup
+        {
+            public GameObject Go;
+            public Vector3 StartPos;
+            public Vector3 EndPos;
+            public float Timer;
+            public float Duration;
         }
 
         private BeachGrid _grid;
@@ -26,12 +40,19 @@ namespace BeforeTheTide.Visuals
         private Transform _root;
         private Transform _shellsRoot;
         private Transform _propsRoot;
+        private Camera _cam;
         private bool _isNight;
 
         private readonly Dictionary<int, ViewEntry> _views = new Dictionary<int, ViewEntry>();
         private readonly Dictionary<int, GameObject> _shellViews = new Dictionary<int, GameObject>();
         private readonly Dictionary<int, bool> _shellIsBottle = new Dictionary<int, bool>();
+        private readonly List<FlyingPickup> _flyingPickups = new List<FlyingPickup>(16);
         private GameObject _starterProps;
+
+        public void SetCamera(Camera cam)
+        {
+            _cam = cam;
+        }
 
         public void Initialize(BeachGrid grid, Material sandMat, Transform structuresRoot, Transform shellsRoot, Transform propsRoot, VisualAssetCatalogSO catalog = null)
         {
@@ -95,8 +116,35 @@ namespace BeforeTheTide.Visuals
             _shellViews.Clear();
             _shellIsBottle.Clear();
 
+            for (int i = 0; i < _flyingPickups.Count; i++)
+                if (_flyingPickups[i].Go != null) Destroy(_flyingPickups[i].Go);
+            _flyingPickups.Clear();
+
             for (int i = 0; i < _grid.CellCount; i++)
                 SyncCell(i);
+        }
+
+        public void PlayHitRecoil(int idx)
+        {
+            if (_views.TryGetValue(idx, out var entry) && entry.SpawnAnimTimer <= 0f)
+            {
+                entry.HitRecoilTimer = 0.22f;
+            }
+        }
+
+        public void LaunchPickupVisual(int idx, Vector3 targetWorldPos)
+        {
+            if (!_shellViews.TryGetValue(idx, out var sObj) || sObj == null) return;
+            _shellViews.Remove(idx);
+            _shellIsBottle.Remove(idx);
+            _flyingPickups.Add(new FlyingPickup
+            {
+                Go = sObj,
+                StartPos = sObj.transform.position,
+                EndPos = targetWorldPos,
+                Timer = 0f,
+                Duration = 0.26f
+            });
         }
 
         public void SyncCell(int idx)
@@ -381,35 +429,68 @@ namespace BeforeTheTide.Visuals
         private void CreateHpBar(ViewEntry entry, ref Cell cell)
         {
             if (!cell.IsStandingStructure) return;
+            bool isCore = cell.IsCoreCastle;
+            entry.IsCoreCastle = isCore;
+            float w = isCore ? 1.24f : 0.76f;
+            float hBar = isCore ? 0.14f : 0.08f;
+            float innerW = w - 0.08f;
+            float innerH = hBar - 0.04f;
+
             var bar = new GameObject("HpBar");
             bar.transform.SetParent(entry.Root.transform, false);
-            float h = Mathf.Max(0.75f, cell.StructureHeightCm * _grid.CmToWorldY + 0.65f);
+            float h = Mathf.Max(isCore ? 1.12f : 0.75f, cell.StructureHeightCm * _grid.CmToWorldY + (isCore ? 0.92f : 0.65f));
             bar.transform.localPosition = new Vector3(0f, h, 0f);
 
-            ProceduralMeshFactory.CreatePart("Bg", PrimitiveType.Cube, bar.transform, Vector3.zero, new Vector3(0.76f, 0.08f, 0.04f), new Color(0.1f, 0.12f, 0.15f), _sandMat);
-            var fill = ProceduralMeshFactory.CreatePart("Fill", PrimitiveType.Cube, bar.transform, new Vector3(0f, 0f, -0.025f), new Vector3(0.70f, 0.05f, 0.03f), new Color(0.32f, 0.85f, 0.42f), _sandMat);
-            bar.SetActive(false);
+            ProceduralMeshFactory.CreatePart("Bg", PrimitiveType.Cube, bar.transform, Vector3.zero, new Vector3(w, hBar, 0.04f), new Color(0.10f, 0.14f, 0.20f), _sandMat);
+            var ghost = ProceduralMeshFactory.CreatePart("Ghost", PrimitiveType.Cube, bar.transform, new Vector3(0f, 0f, -0.02f), new Vector3(innerW, innerH, 0.025f), new Color(0.98f, 0.98f, 0.96f), _sandMat);
+            var fill = ProceduralMeshFactory.CreatePart("Fill", PrimitiveType.Cube, bar.transform, new Vector3(0f, 0f, -0.032f), new Vector3(innerW, innerH, 0.025f), new Color(0.32f, 0.85f, 0.42f), _sandMat);
+            bar.SetActive(isCore);
 
             entry.HpBarRoot = bar;
+            entry.HpBarGhost = ghost.transform;
             entry.HpBarFill = fill.transform;
+            entry.HpBarFillRend = fill.GetComponent<MeshRenderer>();
+            entry.GhostRatio = cell.MaxHp > 0f ? Mathf.Clamp01(cell.Hp / cell.MaxHp) : 1f;
         }
 
         private void UpdateHpBar(ViewEntry entry, ref Cell cell)
         {
             if (entry.HpBarRoot == null || entry.HpBarFill == null) return;
-            bool show = cell.IsStandingStructure && cell.MaxHp > 0f && cell.Hp < cell.MaxHp * 0.99f;
+            bool show = cell.IsStandingStructure && cell.MaxHp > 0f && (entry.IsCoreCastle || cell.Hp < cell.MaxHp * 0.99f);
             entry.HpBarRoot.SetActive(show);
             if (show)
             {
+                float w = entry.IsCoreCastle ? 1.16f : 0.68f;
+                float h = entry.IsCoreCastle ? 0.10f : 0.045f;
                 float ratio = Mathf.Clamp01(cell.Hp / cell.MaxHp);
-                entry.HpBarFill.localScale = new Vector3(0.70f * ratio, 0.05f, 0.03f);
-                entry.HpBarFill.localPosition = new Vector3(-0.35f * (1f - ratio), 0f, -0.025f);
+                entry.GhostRatio = Mathf.MoveTowards(entry.GhostRatio, ratio, Time.unscaledDeltaTime * 0.55f);
+
+                entry.HpBarFill.localScale = new Vector3(w * ratio, h, 0.025f);
+                entry.HpBarFill.localPosition = new Vector3(-w * 0.5f * (1f - ratio), 0f, -0.032f);
+
+                if (entry.HpBarGhost != null)
+                {
+                    entry.HpBarGhost.localScale = new Vector3(w * entry.GhostRatio, h, 0.025f);
+                    entry.HpBarGhost.localPosition = new Vector3(-w * 0.5f * (1f - entry.GhostRatio), 0f, -0.02f);
+                }
+
+                if (entry.HpBarFillRend != null)
+                {
+                    Color col = ratio > 0.55f ? new Color(0.28f, 0.84f, 0.42f)
+                              : ratio > 0.28f ? new Color(0.96f, 0.72f, 0.22f)
+                              : new Color(0.92f, 0.28f, 0.24f);
+                    var mpb = new MaterialPropertyBlock();
+                    entry.HpBarFillRend.GetPropertyBlock(mpb);
+                    mpb.SetColor("_BaseColor", col);
+                    entry.HpBarFillRend.SetPropertyBlock(mpb);
+                }
             }
         }
 
         private void Update()
         {
             if (_grid == null) return;
+            if (_cam == null) _cam = Camera.main;
             float dt = Time.unscaledDeltaTime;
 
             foreach (var kv in _views)
@@ -431,9 +512,29 @@ namespace BeforeTheTide.Visuals
                         entry.Root.transform.position = new Vector3(c.X + 0.5f, c.BaseGroundCm * _grid.CmToWorldY, c.Y + 0.5f);
                     }
                 }
+                else if (entry.HitRecoilTimer > 0f)
+                {
+                    entry.HitRecoilTimer = Mathf.Max(0f, entry.HitRecoilTimer - dt);
+                    float p = 1f - entry.HitRecoilTimer / 0.22f;
+                    float squashY = 1f - Mathf.Sin(p * Mathf.PI) * 0.20f;
+                    float stretchXZ = 1f / Mathf.Sqrt(Mathf.Max(0.4f, squashY));
+                    entry.Root.transform.localScale = new Vector3(stretchXZ, squashY, stretchXZ);
+                    ref Cell c = ref _grid.Cells[kv.Key];
+                    float jiggle = Mathf.Sin(p * Mathf.PI * 5f) * (1f - p) * 0.08f;
+                    entry.Root.transform.position = new Vector3(c.X + 0.5f + jiggle, c.BaseGroundCm * _grid.CmToWorldY, c.Y + 0.5f);
+                    if (entry.HitRecoilTimer <= 0f)
+                    {
+                        entry.Root.transform.localScale = Vector3.one;
+                        entry.Root.transform.position = new Vector3(c.X + 0.5f, c.BaseGroundCm * _grid.CmToWorldY, c.Y + 0.5f);
+                    }
+                }
                 if (entry.LighthouseBeam != null)
                 {
                     entry.LighthouseBeam.Rotate(0f, 52f * dt, 0f, Space.Self);
+                }
+                if (entry.HpBarRoot != null && entry.HpBarRoot.activeSelf && _cam != null)
+                {
+                    entry.HpBarRoot.transform.rotation = _cam.transform.rotation;
                 }
                 if (kv.Key >= 0 && kv.Key < _grid.CellCount)
                 {
@@ -451,6 +552,24 @@ namespace BeforeTheTide.Visuals
                 bool isBottle = _shellIsBottle.TryGetValue(kv.Key, out bool b) && b;
                 s.transform.position = _grid.CellToWorldCenter(c.X, c.Y) + new Vector3(0f, (isBottle ? 0.22f : 0.14f) + bob, 0f);
                 s.transform.rotation = Quaternion.Euler(isBottle ? 18f : 0f, rot, 0f);
+            }
+
+            for (int i = _flyingPickups.Count - 1; i >= 0; i--)
+            {
+                var fp = _flyingPickups[i];
+                if (fp.Go == null) { _flyingPickups.RemoveAt(i); continue; }
+                fp.Timer += dt;
+                float t = Mathf.Clamp01(fp.Timer / fp.Duration);
+                Vector3 p = Vector3.Lerp(fp.StartPos, fp.EndPos, t);
+                p.y += Mathf.Sin(t * Mathf.PI) * 1.35f;
+                fp.Go.transform.position = p;
+                fp.Go.transform.Rotate(0f, 720f * dt, 0f, Space.World);
+                fp.Go.transform.localScale = Vector3.one * Mathf.Lerp(1f, 0.15f, t * t);
+                if (t >= 1f)
+                {
+                    Destroy(fp.Go);
+                    _flyingPickups.RemoveAt(i);
+                }
             }
         }
     }

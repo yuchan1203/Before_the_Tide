@@ -14,18 +14,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.UpgradeDefSO
   Data:
     Id: sea_glass_lens
-    Branch: 2
+    Branch: 4
     DisplayName: "\uBC14\uB2E4\uC720\uB9AC \uB3CB\uBCF4\uAE30"
-    Description: "\uC815\uC0B0 \uBC14\uB2E4\uC720\uB9AC +10%"
-    BaseCost: 10
-    CostGrowth: 2
+    Description: "\uC815\uC0B0 \uBC14\uB2E4\uC720\uB9AC +12%"
+    BaseCost: 12
+    CostGrowth: 1.95
     FixedCosts: 
     MaxLevel: 5
-    MinTide: 4
-    RequiresUpgradeId: 
+    MinTide: 1
+    RequiresUpgradeId: shell_eye
     RequiresBeachLevel: 0
     RequiresTowerFloor: 0
     RequiresLighthouseBuilt: 0
     EffectType: 11
-    EffectValue: 0.1
+    EffectValue: 0.12
     TargetId: 
+    IsActionUnlock: 0
+    TreeX: 168
+    TreeY: -418
+    IconTag: "[\uAC15\uD654]"

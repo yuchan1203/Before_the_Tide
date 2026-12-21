@@ -21,7 +21,7 @@ MonoBehaviour:
     BaseShellCost: 35
     SandCostGrowth: 1
     WaterCostGrowth: 1
-    HpPerLevel: 150
+    HpPerLevel: 160
     AppealBase: 0.8
     AppealGrowth: 1
     BaseMaxLevel: 1
@@ -35,8 +35,8 @@ MonoBehaviour:
     IsGate: 0
     IsPier: 0
     IsStackable: 0
-    UnlockTide: 3
+    UnlockTide: 1
     UnlockUpgradeId: unlock_pier
     RoleSummary: "\uB4A4\uCABD 3\uCE78 \uD53C\uD574 -35%"
     TintHex: '#8C5E3C'
-    HotkeyLabel: 0
+    HotkeyLabel: 

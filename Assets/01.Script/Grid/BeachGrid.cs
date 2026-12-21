@@ -85,7 +85,8 @@ namespace BeforeTheTide.Grid
 
         public void SetActiveTier(int tier)
         {
-            ActiveTier = Mathf.Clamp(tier, 0, 3);
+            int maxTier = Mathf.Max(0, _balance.BeachTierWidths.Length - 1);
+            ActiveTier = Mathf.Clamp(tier, 0, maxTier);
             int w = _balance.BeachTierWidths[ActiveTier];
             int h = _balance.BeachTierHeights[ActiveTier];
             int centerX = _balance.CoreCastleX;

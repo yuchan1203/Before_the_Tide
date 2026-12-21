@@ -9,6 +9,20 @@ namespace BeforeTheTide.UI
     {
         public static VisualAssetCatalogSO ActiveCatalog;
 
+        private static Sprite _whiteSprite;
+        public static Sprite WhiteSprite
+        {
+            get
+            {
+                if (_whiteSprite == null)
+                {
+                    var tex = Texture2D.whiteTexture;
+                    _whiteSprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+                }
+                return _whiteSprite;
+            }
+        }
+
         public static readonly Color CreamBg = Hex("#FFF4DC", 0.96f);
         public static readonly Color CreamSolid = Hex("#FFF6E4", 1f);
         public static readonly Color SandPanel = Hex("#F7E6C4", 0.98f);

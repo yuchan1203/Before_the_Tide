@@ -14,18 +14,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.UpgradeDefSO
   Data:
     Id: read_sea
-    Branch: 2
+    Branch: 4
     DisplayName: "\uBC14\uB2E4 \uC77D\uAE30"
-    Description: "Lv1 \uC608\uACE0\uC120 \xB7 Lv2 \uC218\uCE58"
-    BaseCost: 3
+    Description: "Lv1 \uC608\uACE0\uC120 / Lv2 \uC704\uD5D8 \uB4F1\uAE09"
+    BaseCost: 10
     CostGrowth: 1
-    FixedCosts: 030000000c000000
+    FixedCosts: 0a0000001a000000
     MaxLevel: 2
     MinTide: 1
-    RequiresUpgradeId: 
+    RequiresUpgradeId: unlock_fever
     RequiresBeachLevel: 0
     RequiresTowerFloor: 0
     RequiresLighthouseBuilt: 0
     EffectType: 9
     EffectValue: 1
     TargetId: 
+    IsActionUnlock: 1
+    TreeX: -168
+    TreeY: -418
+    IconTag: "[\uD589\uB3D9]"

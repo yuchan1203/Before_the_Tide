@@ -30,6 +30,7 @@ namespace BeforeTheTide.Visuals
         private BeachGrid _grid;
         private Transform _envRoot;
         private Transform _oceanBoatsRoot;
+        private Transform _tierDecorRoot;
         private Transform _boundaryRoot;
 
         private readonly List<BoatActor> _boats = new List<BoatActor>(8);
@@ -47,6 +48,8 @@ namespace BeforeTheTide.Visuals
             ClearChildren(_envRoot);
             _oceanBoatsRoot = new GameObject("OceanBoats").transform;
             _oceanBoatsRoot.SetParent(_envRoot, false);
+            _tierDecorRoot = new GameObject("TierDecor").transform;
+            _tierDecorRoot.SetParent(_envRoot, false);
             _boundaryRoot = new GameObject("BoundaryMarkers").transform;
             _boundaryRoot.SetParent(_envRoot, false);
 
@@ -64,7 +67,7 @@ namespace BeforeTheTide.Visuals
         {
             float slope = _grid.SlopeCmPerRow * _grid.CmToWorldY;
 
-            // Back hillside palms, rocks, beach grass (z = 24..28)
+            // Back hillside palms, rocks, beach grass (z = 24.4..26.6, always outside max 40x24 grid)
             var rng = new System.Random(20261221);
             for (int x = 1; x < 39; x += 3)
             {
@@ -80,60 +83,73 @@ namespace BeforeTheTide.Visuals
 
                 if (rng.Next(2) == 0)
                 {
-                    SpawnStatic(_catalog.BeachGrassPrefab, new Vector3(px + 1.0f, (pz - 0.8f) * slope, pz - 0.8f), rng.Next(0, 360), 0.8f + (float)rng.NextDouble() * 0.4f, _envRoot);
+                    SpawnStatic(_catalog.BeachGrassPrefab, new Vector3(px + 1.0f, (pz - 0.5f) * slope, pz - 0.5f), rng.Next(0, 360), 0.8f + (float)rng.NextDouble() * 0.4f, _envRoot);
                 }
             }
+        }
 
-            // Left & right coastal rock/palm accents near active beach A so even Tide 1 looks lush!
-            Vector3[] sidePalms =
+        private void RefreshTierDecor()
+        {
+            if (_tierDecorRoot == null || _grid == null || _catalog == null) return;
+            ClearChildren(_tierDecorRoot);
+
+            float slope = _grid.SlopeCmPerRow * _grid.CmToWorldY;
+            float leftX = _grid.ActiveMinX;
+            float rightX = _grid.ActiveMaxX + 1f;
+            float backZ = _grid.ActiveMaxY + 1f;
+            float midZ = (_grid.ActiveMinY + _grid.ActiveMaxY + 1f) * 0.5f;
+
+            // Dynamic left/right coastal flank palms & resort props kept strictly outside active grid (skip floating flanks on full 40x24 tier 4)
+            if (_grid.ActiveMinX >= 2 && _grid.ActiveMaxX <= _grid.Width - 3)
             {
-                new Vector3(13.2f, 6.2f * slope, 6.2f),
-                new Vector3(14.0f, 8.8f * slope, 8.8f),
-                new Vector3(26.6f, 6.5f * slope, 6.5f),
-                new Vector3(25.8f, 9.2f * slope, 9.2f),
-                new Vector3(9.5f, 12.0f * slope, 12.0f),
-                new Vector3(30.5f, 11.8f * slope, 11.8f),
-                new Vector3(3.2f, 8.0f * slope, 8.0f),
-                new Vector3(36.8f, 8.5f * slope, 8.5f)
-            };
-            for (int i = 0; i < sidePalms.Length; i++)
+                Vector3[] flankPalms =
+                {
+                    new Vector3(leftX - 2.3f, Mathf.Max(2.2f, midZ + 0.5f) * slope, Mathf.Max(2.2f, midZ + 0.5f)),
+                    new Vector3(leftX - 1.9f, (backZ - 0.6f) * slope, backZ - 0.6f),
+                    new Vector3(rightX + 2.2f, Mathf.Max(2.2f, midZ + 0.7f) * slope, Mathf.Max(2.2f, midZ + 0.7f)),
+                    new Vector3(rightX + 1.8f, (backZ - 0.4f) * slope, backZ - 0.4f)
+                };
+                for (int i = 0; i < flankPalms.Length; i++)
+                {
+                    var p = (i % 3 == 0) ? _catalog.PalmTallPrefab : (i % 3 == 1) ? _catalog.PalmBendPrefab : _catalog.PalmSmallPrefab;
+                    SpawnStatic(p, flankPalms[i], i * 57f, 0.92f + (i % 2) * 0.14f, _tierDecorRoot);
+                }
+
+                float pLeftZ = Mathf.Clamp(midZ - 0.6f, 2.5f, backZ - 1.5f);
+                float pRightZ = Mathf.Clamp(midZ - 0.3f, 2.5f, backZ - 1.5f);
+                SpawnStatic(_catalog.ParasolPrefab, new Vector3(leftX - 1.8f, pLeftZ * slope, pLeftZ), 25f, 1.0f, _tierDecorRoot);
+                SpawnStatic(_catalog.BeachChairPrefab, new Vector3(leftX - 1.25f, (pLeftZ - 0.85f) * slope, pLeftZ - 0.85f), 195f, 0.95f, _tierDecorRoot);
+                SpawnStatic(_catalog.BeachBallPrefab, new Vector3(leftX - 1.15f, (pLeftZ - 0.15f) * slope, pLeftZ - 0.15f), 40f, 0.95f, _tierDecorRoot);
+
+                SpawnStatic(_catalog.ParasolPrefab, new Vector3(rightX + 1.8f, pRightZ * slope, pRightZ), -35f, 1.0f, _tierDecorRoot);
+                SpawnStatic(_catalog.BeachChairPrefab, new Vector3(rightX + 1.25f, (pRightZ - 0.8f) * slope, pRightZ - 0.8f), 165f, 0.95f, _tierDecorRoot);
+
+                SpawnStatic(_catalog.RockLargePrefab, new Vector3(leftX - 2.6f, 2.1f * slope, 2.1f), 45f, 0.95f, _tierDecorRoot);
+                SpawnStatic(_catalog.RockSmallPrefab, new Vector3(rightX + 2.5f, 2.3f * slope, 2.3f), 125f, 0.95f, _tierDecorRoot);
+            }
+            else
             {
-                var p = (i % 3 == 0) ? _catalog.PalmTallPrefab : (i % 3 == 1) ? _catalog.PalmBendPrefab : _catalog.PalmSmallPrefab;
-                SpawnStatic(p, sidePalms[i], i * 47f, 0.92f + (i % 3) * 0.14f, _envRoot);
+                // On full 40x24 beach, place resort accents on back ridge safely above the sand slope
+                SpawnStatic(_catalog.ParasolPrefab, new Vector3(4.5f, 24.4f * slope, 24.4f), 20f, 1.05f, _tierDecorRoot);
+                SpawnStatic(_catalog.BeachChairPrefab, new Vector3(5.3f, 24.1f * slope, 24.1f), 185f, 1.0f, _tierDecorRoot);
+                SpawnStatic(_catalog.ParasolPrefab, new Vector3(35.5f, 24.4f * slope, 24.4f), -25f, 1.05f, _tierDecorRoot);
+                SpawnStatic(_catalog.BeachChairPrefab, new Vector3(34.7f, 24.1f * slope, 24.1f), 175f, 1.0f, _tierDecorRoot);
             }
 
-            // Resort parasol & chair vignette flanking starter beach A
-            SpawnStatic(_catalog.ParasolPrefab, new Vector3(14.2f, 4.6f * slope, 4.6f), 25f, 1.05f, _envRoot);
-            SpawnStatic(_catalog.BeachChairPrefab, new Vector3(14.9f, 3.8f * slope, 3.8f), 195f, 1.0f, _envRoot);
-            SpawnStatic(_catalog.BeachBallPrefab, new Vector3(15.2f, 4.4f * slope, 4.4f), 40f, 1.0f, _envRoot);
-
-            SpawnStatic(_catalog.ParasolPrefab, new Vector3(25.8f, 4.9f * slope, 4.9f), -35f, 1.0f, _envRoot);
-            SpawnStatic(_catalog.BeachChairPrefab, new Vector3(25.1f, 4.0f * slope, 4.0f), 165f, 1.0f, _envRoot);
-
-            // Scattered coastal rocks & starfish
-            Vector3[] rocks =
+            // Back dune row directly behind active tier (only if inside hillside perimeter)
+            if (backZ < 23.2f)
             {
-                new Vector3(12.2f, 2.2f * slope, 2.2f),
-                new Vector3(27.8f, 2.4f * slope, 2.4f),
-                new Vector3(7.0f, 4.0f * slope, 4.0f),
-                new Vector3(33.2f, 3.8f * slope, 3.8f),
-                new Vector3(11.0f, 15.0f * slope, 15.0f),
-                new Vector3(29.0f, 16.0f * slope, 16.0f)
-            };
-            for (int i = 0; i < rocks.Length; i++)
-            {
-                var rPrefab = i % 2 == 0 ? _catalog.RockLargePrefab : _catalog.RockSmallPrefab;
-                SpawnStatic(rPrefab, rocks[i], i * 65f, 0.9f + (i % 2) * 0.2f, _envRoot);
-            }
-
-            // Little beach grasses along the mid dune
-            for (int i = 0; i < 14; i++)
-            {
-                float gx = 10f + (float)rng.NextDouble() * 20f;
-                float gz = 10.5f + (float)rng.NextDouble() * 12f;
-                if (gz > 23.2f) gz = 23.2f;
-                if (gx > 15.5f && gx < 24.5f && gz < 8.5f) continue;
-                SpawnStatic(_catalog.BeachGrassPrefab, new Vector3(gx, gz * slope, gz), rng.Next(0, 360), 0.75f + (float)rng.NextDouble() * 0.4f, _envRoot);
+                int count = Mathf.Max(3, (_grid.ActiveMaxX - _grid.ActiveMinX) / 4);
+                var rng = new System.Random(1000 + _grid.ActiveTier * 77);
+                for (int i = 0; i <= count; i++)
+                {
+                    float t = count > 0 ? (float)i / count : 0.5f;
+                    float gx = Mathf.Lerp(leftX - 0.5f, rightX + 0.5f, t);
+                    float gz = backZ + 1.1f + (float)rng.NextDouble() * 1.4f;
+                    if (gz > 23.8f) continue;
+                    var prefab = (i % 3 == 0) ? _catalog.PalmSmallPrefab : (i % 2 == 0 ? _catalog.BeachGrassPrefab : _catalog.RockSmallPrefab);
+                    SpawnStatic(prefab, new Vector3(gx, gz * slope, gz), rng.Next(0, 360), 0.82f + (float)rng.NextDouble() * 0.3f, _tierDecorRoot);
+                }
             }
         }
 
@@ -200,6 +216,7 @@ namespace BeforeTheTide.Visuals
             {
                 SpawnStatic(_catalog.FlagPrefab, corners[i], i * 90f, 0.78f, _boundaryRoot);
             }
+            RefreshTierDecor();
         }
 
         private void SpawnStatic(GameObject prefab, Vector3 pos, float yaw, float scale, Transform parent)

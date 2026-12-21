@@ -35,7 +35,7 @@ MonoBehaviour:
     IsGate: 0
     IsPier: 0
     IsStackable: 0
-    UnlockTide: 7
+    UnlockTide: 1
     UnlockUpgradeId: unlock_shell_decor
     RoleSummary: "\uC8FC\uBCC0 3x3 \uAC10\uD0C4 +10%"
     TintHex: '#F6C744'

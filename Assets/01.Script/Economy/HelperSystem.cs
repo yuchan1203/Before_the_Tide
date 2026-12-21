@@ -51,7 +51,7 @@ namespace BeforeTheTide.Economy
 
         public bool IsUnlocked(HelperData def)
         {
-            return def != null && _state.TideNumber >= def.UnlockTide;
+            return def != null && _state.AreHelpersUnlocked && _state.HighestUnlockedStage >= def.UnlockTide;
         }
 
         public double GetOutputPerSec(HelperData def)

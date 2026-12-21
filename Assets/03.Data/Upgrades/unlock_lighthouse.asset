@@ -15,17 +15,21 @@ MonoBehaviour:
   Data:
     Id: unlock_lighthouse
     Branch: 1
-    DisplayName: "\uB4F1\uB300 \uD574\uAE08"
-    Description: "\uD574\uBCC0 \uB3C4\uC2DC \uB4F1\uB300 \uD574\uAE08"
-    BaseCost: 300
+    DisplayName: "\uB300\uB4F1\uB300"
+    Description: "\uBC18\uACBD 4\uCE78 \uD30C\uB3C4 \uD53C\uD574 -40%"
+    BaseCost: 220
     CostGrowth: 1
     FixedCosts: 
     MaxLevel: 1
     MinTide: 1
-    RequiresUpgradeId: 
+    RequiresUpgradeId: unlock_shell_decor
     RequiresBeachLevel: 3
     RequiresTowerFloor: 0
     RequiresLighthouseBuilt: 0
     EffectType: 8
     EffectValue: 1
     TargetId: lighthouse
+    IsActionUnlock: 1
+    TreeX: 25
+    TreeY: 558
+    IconTag: "[\uD589\uB3D9]"

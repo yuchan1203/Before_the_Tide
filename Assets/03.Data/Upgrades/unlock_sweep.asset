@@ -10,22 +10,27 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 61efdfeededdc144a8ddad289decaa3a, type: 3}
-  m_Name: beach_expand
+  m_Name: unlock_sweep
   m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.UpgradeDefSO
   Data:
-    Id: beach_expand
-    Branch: 0
-    DisplayName: "\uD574\uBCC0 \uB113\uD788\uAE30"
-    Description: "\uD574\uBCC0 A\u2192B\u2192C\u2192D \uD655\uC7A5"
-    BaseCost: 5
+    Id: unlock_sweep
+    Branch: 4
+    DisplayName: "\uC790\uC11D \uC4F8\uC5B4\uB2F4\uAE30"
+    Description: "\uCEE4\uC11C \uC774\uB3D9\uC73C\uB85C \uC870\uAC1C \uC790\uB3D9
+      \uC218\uC9D1"
+    BaseCost: 8
     CostGrowth: 1
-    FixedCosts: 050000001e0000007800000090010000
-    MaxLevel: 3
+    FixedCosts: 
+    MaxLevel: 1
     MinTide: 1
-    RequiresUpgradeId: 
+    RequiresUpgradeId: unlock_shells
     RequiresBeachLevel: 0
     RequiresTowerFloor: 0
     RequiresLighthouseBuilt: 0
-    EffectType: 4
+    EffectType: 14
     EffectValue: 1
     TargetId: 
+    IsActionUnlock: 1
+    TreeX: -155
+    TreeY: -206
+    IconTag: "[\uD589\uB3D9]"

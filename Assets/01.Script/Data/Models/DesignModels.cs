@@ -18,10 +18,11 @@ namespace BeforeTheTide.Data
 
     public enum UpgradeBranch
     {
-        Broaden = 0,
-        Heighten = 1,
-        Defend = 2,
-        Ending = 3
+        Root = 0,
+        Build = 1,
+        Gather = 2,
+        Defend = 3,
+        Explore = 4
     }
 
     public enum UpgradeEffectType
@@ -39,7 +40,14 @@ namespace BeforeTheTide.Data
         ShellEye = 10,
         SeaGlassLens = 11,
         PrepareGreatTide = 12,
-        LuckyBottle = 13
+        LuckyBottle = 13,
+        UnlockAction = 14,
+        UnlockActiveSkill = 15,
+        CoreShield = 16,
+        DeepTrench = 17,
+        FastDrain = 18,
+        SweepRadius = 19,
+        StrongWall = 20
     }
 
     [Serializable]
@@ -123,6 +131,10 @@ namespace BeforeTheTide.Data
         public UpgradeEffectType EffectType;
         public float EffectValue;
         public string TargetId;
+        public bool IsActionUnlock;
+        public float TreeX;
+        public float TreeY;
+        public string IconTag;
     }
 
     [Serializable]
@@ -163,21 +175,30 @@ namespace BeforeTheTide.Data
         public float LowTideCm = -8f;
         public float HighTideCm = 12f;
         public float BaseRunDurationSec = 180f;
-        public float LongEbbBonusSecPerLv = 90f;
+        public float LongEbbBonusSecPerLv = 2.5f;
         public float GreatTideDurationSec = 600f;
-        public double BaseStartSand = 15.0;
-        public double BaseStartWater = 5.0;
+        public double BaseStartSand = 0.0;
+        public double BaseStartWater = 0.0;
+        public float CoreCastleBaseHp = 32f;
         public float FeverChargeMax = 100f;
         public float FeverDurationSec = 10f;
         public float FeverMultiplier = 2.0f;
         public float EarlyWaveShellBonus = 0.5f;
         public float BaseDriftBottleChance = 0.25f;
 
-        public float WaveIntervalSec = 20f;
-        public float WavePreviewSec = 2f;
-        public float WaveSurgeSec = 1.5f;
-        public float WaveDrainAnimSec = 10f;
-        public float WetSandDrySec = 20f;
+        public float WaveIntervalSec = 14f;
+        public float WavePreviewSec = 1.8f;
+        public float WaveSurgeSec = 1.4f;
+        public float WaveDrainAnimSec = 8f;
+        public float WetSandDrySec = 18f;
+
+        public float RapidTampCooldownSec = 22f;
+        public float RapidTampHealRatio = 0.45f;
+        public float RapidTampShieldSec = 5f;
+        public float RapidTampDamageMult = 0.5f;
+        public float WaveBreakerCooldownSec = 28f;
+        public float WaveBreakerCutRatio = 0.40f;
+        public float WaveBreakerDamageMult = 0.55f;
 
         public float WaveBaseHeightCm = 10f;
         public float WaveHeightPerTideCm = 6f;
@@ -219,10 +240,10 @@ namespace BeforeTheTide.Data
         public double SettlementShellMult = 0.2;
         public double SettlementTowerFloorMult = 50.0;
 
-        public int[] BeachTierWidths = new[] { 8, 16, 26, 40 };
-        public int[] BeachTierHeights = new[] { 8, 12, 18, 24 };
-        public float[] BeachTierOrthoSizes = new[] { 4.8f, 7.5f, 11.5f, 16.0f };
-        public float EndingOrthoSize = 20.0f;
+        public int[] BeachTierWidths = new[] { 8, 14, 22, 30, 40 };
+        public int[] BeachTierHeights = new[] { 8, 10, 14, 18, 24 };
+        public float[] BeachTierOrthoSizes = new[] { 4.8f, 6.8f, 9.6f, 12.6f, 15.8f };
+        public float EndingOrthoSize = 19.0f;
 
         public int CoreCastleX = 20;
         public int CoreCastleY = 5;

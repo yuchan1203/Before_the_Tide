@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.ToolDefSO
   Data:
     Id: toy_shovel
-    DisplayName: "\uC7A5\uB09C\uAC10 \uC0BD (\uB3C4\uB7912\uCE78)"
+    DisplayName: "\uC7A5\uB09C\uAC10 \uC0BD"
     Kind: 0
     Power: 8
     ShellCost: 40

@@ -20,20 +20,28 @@ MonoBehaviour:
     LowTideCm: -8
     HighTideCm: 12
     BaseRunDurationSec: 180
-    LongEbbBonusSecPerLv: 90
+    LongEbbBonusSecPerLv: 2.5
     GreatTideDurationSec: 600
-    BaseStartSand: 15
-    BaseStartWater: 5
+    BaseStartSand: 0
+    BaseStartWater: 0
+    CoreCastleBaseHp: 32
     FeverChargeMax: 100
     FeverDurationSec: 10
     FeverMultiplier: 2
     EarlyWaveShellBonus: 0.5
     BaseDriftBottleChance: 0.25
-    WaveIntervalSec: 20
-    WavePreviewSec: 2
-    WaveSurgeSec: 1.5
-    WaveDrainAnimSec: 10
-    WetSandDrySec: 20
+    WaveIntervalSec: 14
+    WavePreviewSec: 1.8
+    WaveSurgeSec: 1.4
+    WaveDrainAnimSec: 8
+    WetSandDrySec: 18
+    RapidTampCooldownSec: 22
+    RapidTampHealRatio: 0.45
+    RapidTampShieldSec: 5
+    RapidTampDamageMult: 0.5
+    WaveBreakerCooldownSec: 28
+    WaveBreakerCutRatio: 0.4
+    WaveBreakerDamageMult: 0.55
     WaveBaseHeightCm: 10
     WaveHeightPerTideCm: 6
     WaveBaseVolume: 60
@@ -64,13 +72,14 @@ MonoBehaviour:
     SettlementAppealMult: 60
     SettlementShellMult: 0.2
     SettlementTowerFloorMult: 50
-    BeachTierWidths: 08000000100000001a00000028000000
-    BeachTierHeights: 080000000c0000001200000018000000
+    BeachTierWidths: 080000000e000000160000001e00000028000000
+    BeachTierHeights: 080000000a0000000e0000001200000018000000
     BeachTierOrthoSizes:
     - 4.8
-    - 7.5
-    - 11.5
-    - 16
-    EndingOrthoSize: 20
+    - 6.8
+    - 9.6
+    - 12.6
+    - 15.8
+    EndingOrthoSize: 19
     CoreCastleX: 20
     CoreCastleY: 5

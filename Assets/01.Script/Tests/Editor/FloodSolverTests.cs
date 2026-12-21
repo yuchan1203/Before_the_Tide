@@ -164,5 +164,157 @@ namespace BeforeTheTide.Tests
             _grid.Cells[lhIdx].StructureId = "lighthouse";
             Assert.AreEqual(0.65f * 0.60f, dmg.GetProtectionMultiplier(20, 4), 0.001f);
         }
+
+        [Test]
+        public void Stage1To50MapsToFiveBeachTiers()
+        {
+            var db = new GameDesignDatabase(_balance, null, null, null, null, null, null);
+            Assert.AreEqual(0, db.GetBeachTierForStage(1));
+            Assert.AreEqual(0, db.GetBeachTierForStage(10));
+            Assert.AreEqual(1, db.GetBeachTierForStage(11));
+            Assert.AreEqual(1, db.GetBeachTierForStage(20));
+            Assert.AreEqual(2, db.GetBeachTierForStage(21));
+            Assert.AreEqual(2, db.GetBeachTierForStage(30));
+            Assert.AreEqual(3, db.GetBeachTierForStage(31));
+            Assert.AreEqual(3, db.GetBeachTierForStage(40));
+            Assert.AreEqual(4, db.GetBeachTierForStage(41));
+            Assert.AreEqual(4, db.GetBeachTierForStage(50));
+
+            Assert.AreEqual(8, db.GetActiveWidthForStage(1));
+            Assert.AreEqual(14, db.GetActiveWidthForStage(15));
+            Assert.AreEqual(22, db.GetActiveWidthForStage(25));
+            Assert.AreEqual(30, db.GetActiveWidthForStage(35));
+            Assert.AreEqual(40, db.GetActiveWidthForStage(50));
+        }
+
+        [Test]
+        public void Stage1UndefendedFinalWaveThreatensCoreCastle()
+        {
+            var db = new GameDesignDatabase(_balance, null, null, null, null, null, null);
+            var dmg = new DamageSystem(db, _grid);
+            int coreIdx = _grid.Index(_balance.CoreCastleX, _balance.CoreCastleY);
+            _grid.Cells[coreIdx].StructureId = "mound";
+            _grid.Cells[coreIdx].StructureLevel = 1;
+            _grid.Cells[coreIdx].StructureHeightCm = 12f;
+            _grid.Cells[coreIdx].MaxHp = _balance.CoreCastleBaseHp;
+            _grid.Cells[coreIdx].Hp = _balance.CoreCastleBaseHp;
+            _grid.Cells[coreIdx].IsCoreCastle = true;
+
+            float h = db.CalculateWaveHeightCm(1, false, true, false);
+            float v = db.CalculateWaveVolume(1, 1f, false, true, false);
+            _solver.Solve(_grid, _balance.HighTideCm, h, v, true);
+            dmg.ApplyWaveImpact(_solver);
+
+            Assert.IsTrue(_solver.IsFlooded[coreIdx], "Stage 1 final high tide should reach undefended core castle");
+            Assert.Less(_grid.Cells[coreIdx].Hp, _balance.CoreCastleBaseHp, "Core castle should take damage when undefended");
+        }
+
+        [Test]
+        public void SkillTreeProgressiveVisibilityStates()
+        {
+            var upgrades = new System.Collections.Generic.List<UpgradeData>
+            {
+                new UpgradeData { Id = "root", BaseCost = 3, MaxLevel = 1, RequiresUpgradeId = "" },
+                new UpgradeData { Id = "child", BaseCost = 5, MaxLevel = 1, RequiresUpgradeId = "root" }
+            };
+            var db = new GameDesignDatabase(_balance, null, null, null, upgrades, null, null);
+            var state = new BeforeTheTide.Core.GameState { SeaGlass = 10 };
+            var shop = new BeforeTheTide.Prestige.UpgradeShopSystem(db, state);
+
+            Assert.AreEqual(BeforeTheTide.Prestige.SkillNodeState.Purchasable, shop.GetNodeState(upgrades[0], out _, out _));
+            Assert.AreEqual(BeforeTheTide.Prestige.SkillNodeState.Hidden, shop.GetNodeState(upgrades[1], out _, out _));
+
+            Assert.IsTrue(shop.TryBuy("root"));
+            Assert.AreEqual(BeforeTheTide.Prestige.SkillNodeState.Completed, shop.GetNodeState(upgrades[0], out _, out _));
+            Assert.AreEqual(BeforeTheTide.Prestige.SkillNodeState.Purchasable, shop.GetNodeState(upgrades[1], out _, out _));
+        }
+
+        [Test]
+        public void Q4ControlsAreLockedUntilSkillTreeUnlocked()
+        {
+            var state = new BeforeTheTide.Core.GameState();
+            Assert.IsFalse(state.CanUseHoldDig);
+            Assert.IsFalse(state.CanUseDragBuild);
+            Assert.IsFalse(state.CanUseSweepPickup);
+            Assert.IsFalse(state.IsRapidTampUnlocked);
+            Assert.IsFalse(state.IsWaveBreakerUnlocked);
+
+            state.SetUpgradeLevel("unlock_hold_dig", 1);
+            state.SetUpgradeLevel("unlock_drag_build", 1);
+            state.SetUpgradeLevel("unlock_sweep", 1);
+            Assert.IsTrue(state.CanUseHoldDig);
+            Assert.IsTrue(state.CanUseDragBuild);
+            Assert.IsTrue(state.CanUseSweepPickup);
+        }
+
+        [Test]
+        public void CoreCastleCollapseFiresDefeatEventAndRepeatsStage()
+        {
+            var db = new GameDesignDatabase(_balance, null, null, null, null, null, null);
+            var state = new BeforeTheTide.Core.GameState { CurrentStage = 3, HighestUnlockedStage = 3 };
+            var run = new BeforeTheTide.Core.RunState();
+            var wallet = new BeforeTheTide.Economy.Wallet();
+            var appealGo = new GameObject("AppealTest");
+            var appeal = appealGo.AddComponent<BeforeTheTide.Economy.AppealSystem>();
+            appeal.Initialize(db, state, run, _grid, wallet);
+
+            var dmg = new DamageSystem(db, _grid);
+            int coreIdx = _grid.Index(_balance.CoreCastleX, _balance.CoreCastleY);
+            _grid.Cells[coreIdx].StructureId = "mound";
+            _grid.Cells[coreIdx].StructureLevel = 1;
+            _grid.Cells[coreIdx].StructureHeightCm = 12f;
+            _grid.Cells[coreIdx].MaxHp = 10f;
+            _grid.Cells[coreIdx].Hp = 10f;
+            _grid.Cells[coreIdx].IsCoreCastle = true;
+
+            bool defeatFired = false;
+            dmg.OnCoreCastleCollapsed += _ => defeatFired = true;
+            dmg.ApplyDamageToCell(coreIdx, 25f);
+            Assert.IsTrue(defeatFired);
+
+            var settlement = new BeforeTheTide.Prestige.SettlementSystem(db, state, run, _grid, wallet, appeal);
+            var defeatSummary = settlement.ComputeAndGrant(false, 1, 3);
+            Assert.IsFalse(defeatSummary.Victory);
+            Assert.AreEqual(3, state.CurrentStage);
+            Assert.Greater(defeatSummary.SeaGlassEarned, 0);
+
+            var winSummary = settlement.ComputeAndGrant(true, 3, 3);
+            Assert.IsTrue(winSummary.Victory);
+            Assert.AreEqual(4, state.CurrentStage);
+            Assert.AreEqual(4, state.HighestUnlockedStage);
+
+            Object.DestroyImmediate(appealGo);
+        }
+
+        [Test]
+        public void ActiveSkillsHealShieldAndCutWave()
+        {
+            var db = new GameDesignDatabase(_balance, null, null, null, null, null, null);
+            var state = new BeforeTheTide.Core.GameState();
+            var wallet = new BeforeTheTide.Economy.Wallet();
+            var repair = new BeforeTheTide.Build.RepairSystem(db, _grid, wallet);
+            var skills = new BeforeTheTide.Economy.ActiveSkillSystem(db, state, _grid, repair);
+
+            int coreIdx = _grid.Index(_balance.CoreCastleX, _balance.CoreCastleY);
+            _grid.Cells[coreIdx].StructureId = "mound";
+            _grid.Cells[coreIdx].StructureLevel = 1;
+            _grid.Cells[coreIdx].StructureHeightCm = 12f;
+            _grid.Cells[coreIdx].MaxHp = 100f;
+            _grid.Cells[coreIdx].Hp = 20f;
+            _grid.Cells[coreIdx].IsCoreCastle = true;
+
+            Assert.IsFalse(skills.TryUseRapidTamp());
+            state.SetUpgradeLevel("skill_rapid_tamp", 1);
+            Assert.IsTrue(skills.TryUseRapidTamp());
+            Assert.Greater(_grid.Cells[coreIdx].Hp, 50f);
+            Assert.AreEqual(0.5f, skills.GetGlobalDamageMultiplier(), 0.001f);
+            Assert.Greater(skills.RapidTampCooldownLeft, 0f);
+
+            state.SetUpgradeLevel("skill_wave_breaker", 1);
+            Assert.IsTrue(skills.TryUseWaveBreaker());
+            Assert.IsTrue(skills.ConsumeWaveBreakerCharge());
+            Assert.IsTrue(skills.CurrentWaveBreakerActive);
+            Assert.AreEqual(0.5f * 0.55f, skills.GetGlobalDamageMultiplier(), 0.001f);
+        }
     }
 }

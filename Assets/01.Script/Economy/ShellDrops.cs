@@ -19,6 +19,7 @@ namespace BeforeTheTide.Economy
         private float _lastPickupTime;
         private int _comboCount;
 
+        public event Action<int> OnBeforePickup;
         public event Action<int, int, int> OnShellPicked; // idx, amount, combo
         public event Action<int, int, int> OnBottlePicked; // idx, seaGlass, bonusShells
 
@@ -45,6 +46,7 @@ namespace BeforeTheTide.Economy
         public int SpawnFromWave(FloodSolver solver, float waveVolume, float bonusMultiplier = 1f)
         {
             ClearAll();
+            if (!_state.AreShellsUnlocked) return 0;
             if (solver == null || solver.FloodedCount <= 0) return 0;
 
             int shellEyeLv = _state.GetUpgradeLevel("shell_eye");
@@ -97,6 +99,23 @@ namespace BeforeTheTide.Economy
             return rawCount;
         }
 
+        public int TrySweepAround(int cx, int cy, int radius = 1)
+        {
+            if (!_state.AreShellsUnlocked) return 0;
+            int bonusR = _state.GetUpgradeLevel("sweep_radius");
+            int r = Mathf.Clamp(radius + bonusR, 0, 3);
+            int picked = 0;
+            for (int dy = -r; dy <= r; dy++)
+            {
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    if (TryPickShell(cx + dx, cy + dy))
+                        picked++;
+                }
+            }
+            return picked;
+        }
+
         public bool TryPickShell(int x, int y)
         {
             if (!_grid.InBounds(x, y)) return false;
@@ -107,6 +126,8 @@ namespace BeforeTheTide.Economy
             bool isBottle = cell.IsDriftBottle;
             int glassAmt = cell.BottleGlassAmount;
             int amount = cell.ShellDropAmount;
+
+            OnBeforePickup?.Invoke(idx);
 
             cell.HasShellDrop = false;
             cell.ShellDropAmount = 0;

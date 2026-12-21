@@ -14,18 +14,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.UpgradeDefSO
   Data:
     Id: unlock_sandbag
-    Branch: 2
-    DisplayName: "\uBAA8\uB798\uC8FC\uBA38\uB2C8 \uD574\uAE08"
-    Description: "\uC784\uC2DC \uBC29\uC5B4 \uBAA8\uB798\uC8FC\uBA38\uB2C8"
-    BaseCost: 6
+    Branch: 3
+    DisplayName: "\uBAA8\uB798\uC8FC\uBA38\uB2C8"
+    Description: "\uAC12\uC2FC \uC784\uC2DC \uBC29\uC5B4\uBCBD"
+    BaseCost: 9
     CostGrowth: 1
     FixedCosts: 
     MaxLevel: 1
     MinTide: 1
-    RequiresUpgradeId: 
+    RequiresUpgradeId: core_shield
     RequiresBeachLevel: 0
     RequiresTowerFloor: 0
     RequiresLighthouseBuilt: 0
     EffectType: 8
     EffectValue: 1
     TargetId: sandbag
+    IsActionUnlock: 1
+    TreeX: 365
+    TreeY: -82
+    IconTag: "[\uD589\uB3D9]"

@@ -95,12 +95,86 @@ namespace BeforeTheTide.Data
             return data;
         }
 
-        public TideData GetTide(int tideNumber)
+        public int GetBeachTierForStage(int stage)
         {
-            int clamped = Mathf.Clamp(tideNumber, 1, 12);
-            if (_tidesByNumber.TryGetValue(clamped, out var td))
-                return td;
-            return Tides.Count > 0 ? Tides[Tides.Count - 1] : new TideData { TideNumber = clamped, Title = clamped + "번째 밀물" };
+            int maxTier = Balance.BeachTierWidths != null && Balance.BeachTierWidths.Length > 0
+                ? Balance.BeachTierWidths.Length - 1
+                : 4;
+            return Mathf.Clamp((Mathf.Max(1, stage) - 1) / 10, 0, maxTier);
+        }
+
+        public string GetBeachTierName(int tier)
+        {
+            switch (Mathf.Clamp(tier, 0, 4))
+            {
+                case 0: return "아기 모래사장";
+                case 1: return "햇살 만";
+                case 2: return "조개 해변";
+                case 3: return "노을 곶";
+                default: return "별빛 대조수 해안";
+            }
+        }
+
+        public int GetActiveWidthForStage(int stage)
+        {
+            int tier = GetBeachTierForStage(stage);
+            return Balance.BeachTierWidths != null && tier < Balance.BeachTierWidths.Length
+                ? Balance.BeachTierWidths[tier]
+                : 8;
+        }
+
+        public int GetTotalWavesForStage(int stage)
+        {
+            int s = Mathf.Clamp(stage, 1, 50);
+            int bossBonus = (s % 10 == 0) ? 1 : 0;
+            return Mathf.Clamp(3 + (s - 1) / 12 + bossBonus, 3, 7);
+        }
+
+        public float GetWaveIntervalSec(int longEbbLevel)
+        {
+            return Balance.WaveIntervalSec + Balance.LongEbbBonusSecPerLv * Mathf.Max(0, longEbbLevel);
+        }
+
+        public TideData GetTide(int stageNumber)
+        {
+            int s = Mathf.Clamp(stageNumber, 1, 50);
+            int tier = GetBeachTierForStage(s);
+            bool isBoss = (s % 10 == 0);
+            bool isNight = s >= 41;
+
+            TideData preset = null;
+            if (_tidesByNumber.TryGetValue(tier + 1, out var byKey))
+                preset = byKey;
+            else if (Tides.Count > 0)
+                preset = Tides[Mathf.Clamp(tier, 0, Tides.Count - 1)];
+
+            if (preset == null)
+            {
+                return new TideData
+                {
+                    TideNumber = s,
+                    Title = isBoss ? $"스테이지 {s} [보스]" : $"스테이지 {s}",
+                    UnlockSummary = GetBeachTierName(tier),
+                    IsNightFinale = isNight
+                };
+            }
+
+            return new TideData
+            {
+                TideNumber = s,
+                Title = isBoss ? $"스테이지 {s} [보스]" : $"스테이지 {s}",
+                UnlockSummary = preset.UnlockSummary,
+                SkyColorHex = isBoss && !isNight ? "#B86E68" : preset.SkyColorHex,
+                SunColorHex = isBoss ? "#FF9C72" : preset.SunColorHex,
+                AmbientColorHex = preset.AmbientColorHex,
+                SunPitch = Mathf.Clamp(preset.SunPitch - ((s - 1) % 10) * 1.1f, 12f, 65f),
+                SunYaw = preset.SunYaw + ((s - 1) % 10) * 1.5f,
+                SunIntensity = isBoss ? preset.SunIntensity * 0.92f : preset.SunIntensity,
+                WaveHeightOverride = preset.WaveHeightOverride,
+                WaveVolumeOverride = preset.WaveVolumeOverride,
+                TargetSeaGlass = preset.TargetSeaGlass,
+                IsNightFinale = isNight
+            };
         }
 
         public double CalculateWaterDistanceCost(double baseWaterCost, int distanceToWater)
@@ -167,37 +241,54 @@ namespace BeforeTheTide.Data
             return Mathf.FloorToInt((float)(Math.Sqrt(score) * (1.0 + 0.1 * lensLevel)));
         }
 
-        public float CalculateRunDurationSec(int tideNumber, int longEbbLevel)
+        public float CalculateRunDurationSec(int stageNumber, int longEbbLevel)
         {
-            if (tideNumber >= 12) return Balance.GreatTideDurationSec;
-            return Balance.BaseRunDurationSec + Balance.LongEbbBonusSecPerLv * longEbbLevel;
+            return GetTotalWavesForStage(stageNumber) * GetWaveIntervalSec(longEbbLevel);
         }
 
-        public float CalculateWaveHeightCm(int tideNumber, bool isBigWave, bool isHighTideWave, bool isGreatTide)
+        public float CalculateWaveHeightCm(int stageNumber, bool isBigWave, bool isHighTideWave, bool isGreatTide)
         {
-            var tide = GetTide(tideNumber);
-            float baseH = tide != null && tide.WaveHeightOverride > 0f
-                ? tide.WaveHeightOverride
-                : Balance.WaveBaseHeightCm + Balance.WaveHeightPerTideCm * Mathf.Max(0, tideNumber - 1);
+            int s = Mathf.Clamp(stageNumber, 1, 50);
+            int tier = GetBeachTierForStage(s);
+            bool isBoss = (s % 10 == 0);
+            float baseH = 16f + 1.9f * (s - 1) + 5f * tier;
+            if (isBoss) baseH *= 1.18f;
 
-            if (isGreatTide) return baseH * Balance.GreatTideHeightMult;
-            if (isHighTideWave) return baseH * Balance.HighTideWaveHeightMult;
-            if (isBigWave) return baseH * Balance.BigWaveHeightMult;
+            if (isGreatTide) return baseH * 1.65f;
+            if (isHighTideWave) return baseH * 1.45f;
+            if (isBigWave) return baseH * 1.22f;
             return baseH;
         }
 
-        public float CalculateWaveVolume(int tideNumber, float normalizedProgress, bool isBigWave, bool isHighTideWave, bool isGreatTide)
+        public float CalculateWaveVolume(int stageNumber, float normalizedProgress, bool isBigWave, bool isHighTideWave, bool isGreatTide)
         {
-            var tide = GetTide(tideNumber);
-            float baseV = tide != null && tide.WaveVolumeOverride > 0f
-                ? tide.WaveVolumeOverride
-                : Balance.WaveBaseVolume * Mathf.Pow(Balance.WaveVolumeGrowth, Mathf.Max(0, tideNumber - 1));
+            int s = Mathf.Clamp(stageNumber, 1, 50);
+            int w = GetActiveWidthForStage(s);
+            bool isBoss = (s % 10 == 0);
+            float sm1 = s - 1;
+            float volPerCol = (40f + 12f * sm1 + 0.45f * sm1 * sm1) * (0.75f + 1.25f * Mathf.Clamp01(normalizedProgress));
+            if (isBoss) volPerCol *= 1.28f;
 
-            float v = baseV * (1f + 2f * Mathf.Clamp01(normalizedProgress));
-            if (isGreatTide) return v * Balance.GreatTideVolumeMult;
-            if (isHighTideWave) return v * Balance.HighTideWaveVolumeMult;
-            if (isBigWave) return v * Balance.BigWaveVolumeMult;
-            return v;
+            if (isGreatTide) volPerCol *= 2.6f;
+            else if (isHighTideWave) volPerCol *= 2.0f;
+            else if (isBigWave) volPerCol *= 1.4f;
+            return volPerCol * w;
+        }
+
+        public int CalculateStageSeaGlass(int stage, bool victory, int wavesSurvived, int totalWaves, double bonusScore, int lensLv)
+        {
+            int s = Mathf.Clamp(stage, 1, 50);
+            bool isBoss = (s % 10 == 0);
+            double baseClear = (12.0 + 4.5 * Math.Pow(s, 1.25)) * (isBoss ? 2.5 : 1.0);
+            double scoreBonus = Math.Sqrt(Math.Max(0.0, bonusScore)) * 0.35;
+            double total = baseClear + scoreBonus;
+            if (!victory)
+            {
+                double ratio = 0.15 + 0.55 * ((double)Mathf.Clamp(wavesSurvived, 0, totalWaves) / Math.Max(1, totalWaves));
+                total *= ratio;
+            }
+            total *= (1.0 + 0.12 * Mathf.Max(0, lensLv));
+            return Mathf.Max(victory ? 10 : 4, Mathf.FloorToInt((float)total));
         }
     }
 }

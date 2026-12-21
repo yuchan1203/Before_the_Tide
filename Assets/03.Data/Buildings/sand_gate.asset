@@ -21,7 +21,7 @@ MonoBehaviour:
     BaseShellCost: 0
     SandCostGrowth: 1
     WaterCostGrowth: 1
-    HpPerLevel: 95
+    HpPerLevel: 100
     AppealBase: 1.5
     AppealGrowth: 1
     BaseMaxLevel: 1
@@ -36,7 +36,7 @@ MonoBehaviour:
     IsPier: 0
     IsStackable: 0
     UnlockTide: 1
-    UnlockUpgradeId: 
-    RoleSummary: "\uC778\uC811 \uD0D1\xB7\uBCBD \uAC10\uD0C4 +40%"
+    UnlockUpgradeId: unlock_gate
+    RoleSummary: "\uC778\uC811 \uD0D1\uACFC \uBCBD \uAC10\uD0C4 +40%"
     TintHex: '#F0CD7B'
-    HotkeyLabel: 7
+    HotkeyLabel: 

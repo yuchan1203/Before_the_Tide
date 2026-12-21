@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.ToolDefSO
   Data:
     Id: big_bucket
-    DisplayName: "\uD070 \uC591\uB3D9\uC774 (\uD0D12\uCE35)"
+    DisplayName: "\uD070 \uC591\uB3D9\uC774"
     Kind: 1
     Power: 12
     ShellCost: 80

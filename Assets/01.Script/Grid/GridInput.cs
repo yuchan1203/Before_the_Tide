@@ -15,9 +15,11 @@ namespace BeforeTheTide.Grid
         public IReadOnlyList<Vector2Int> PreviewCells => _previewCells;
 
         public event Action<int, int> OnCellClicked;
+        public event Action<int, int> OnCellHovered;
         public event Action<List<Vector2Int>> OnLineDragCommitted;
         public event Action OnRightClickCancel;
         public event Action<int> OnHotkeyPressed;
+        public event Action<int> OnSkillHotkeyPressed;
 
         private BeachGrid _grid;
         private Camera _cam;
@@ -72,11 +74,18 @@ namespace BeforeTheTide.Grid
             }
 
             Vector2 screenPos = mouse.position.ReadValue();
+            int prevX = HoverX;
+            int prevY = HoverY;
+            bool wasHover = HasHoverCell;
             if (RaycastBeachCell(screenPos, out int cx, out int cy))
             {
                 HasHoverCell = true;
                 HoverX = cx;
                 HoverY = cy;
+                if (!blocked && (!wasHover || prevX != cx || prevY != cy))
+                {
+                    OnCellHovered?.Invoke(cx, cy);
+                }
             }
             else
             {
@@ -162,6 +171,8 @@ namespace BeforeTheTide.Grid
             else if (kb.digit8Key.wasPressedThisFrame) OnHotkeyPressed?.Invoke(8);
             else if (kb.digit9Key.wasPressedThisFrame) OnHotkeyPressed?.Invoke(9);
             else if (kb.digit0Key.wasPressedThisFrame) OnHotkeyPressed?.Invoke(10);
+            else if (kb.zKey.wasPressedThisFrame) OnSkillHotkeyPressed?.Invoke(1);
+            else if (kb.xKey.wasPressedThisFrame) OnSkillHotkeyPressed?.Invoke(2);
         }
 
         private bool RaycastBeachCell(Vector2 screenPos, out int cx, out int cy)
