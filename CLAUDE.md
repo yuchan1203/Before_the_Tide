@@ -55,7 +55,7 @@ unity command editor invoke_menu --path "BeforeTheTide/Rebuild All Assets & Scen
 
 **건물 추가**: 수치와 해금 노드(`DesignDatabaseBuilder`) 외에 `StructureViewManager`, `StructureVisualFactory`, `SkillTreeNodeView` 등이 건물 ID 문자열로 분기하므로 ID를 검색해 함께 고친다.
 
-**UI**: 프리팹 없이 `UiBuilderHelper`로 런타임에 uGUI를 만든다(기준 해상도 1280×720). UI는 이벤트를 구독해 표시하고, 상태 변경은 `GameManager`나 시스템 메서드를 거친다.
+**UI**: 프리팹 없이 `UiBuilderHelper`로 런타임에 uGUI를 만든다(기준 해상도 1280×720). UI는 이벤트를 구독해 표시하고, 상태 변경은 `GameManager`나 시스템 메서드를 거친다. 색·글자 크기·시간은 `UiTheme`, 모양은 `UiShapes`, 움직임은 `UiMotion`에서만 가져온다. 글꼴(`주아`)은 정적 아틀라스라 이모지나 `·` 같은 글자는 표시되지 않는다.
 
 **저장**: 로컬 `PlayerPrefs`(`save_v1`) JSON과 Base64 내보내기. Supabase 구현체(`Services/SupabaseServices.cs`)는 있지만 `SupabaseConfig.asset`에서 꺼져 있다.
 
