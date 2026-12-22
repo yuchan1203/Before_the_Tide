@@ -1,0 +1,131 @@
+using System;
+using UnityEngine;
+
+namespace BeforeTheTide.Core
+{
+    /// <summary>
+    /// Handles new-run state resets, core castle &amp; starting resource calculations,
+    /// scene view synchronization on run start, and test unlock-all setup.
+    /// </summary>
+    public class RunSetupService
+    {
+        private readonly GameManager _gm;
+        private int _lastStartedTier = -1;
+
+        public RunSetupService(GameManager gm)
+        {
+            _gm = gm;
+        }
+
+        public string PrepareAndStartNewRun()
+        {
+            _gm.Run.ResetForNewRun();
+            _gm.Fever.Reset();
+            _gm.ActiveSkills.ResetForRun();
+            _gm.AppealSystem.DefenseStreak = 0;
+
+            int beachTier = _gm.State.GetBeachTier();
+            bool expandedNow = _lastStartedTier >= 0 && beachTier > _lastStartedTier;
+            _lastStartedTier = beachTier;
+
+            _gm.Grid.ResetGrid(beachTier);
+            _gm.WaveDirector.ResetState();
+            _gm.Shells.ClearAll();
+
+            PlaceCoreCastle(out int cx, out int cy);
+
+            double startSand = ComputeStartingSand();
+            double startWater = ComputeStartingWater();
+            _gm.Wallet.ResetForRun(startSand, startWater, 0.0);
+            _gm.Run.MoundRevealedThisRun = startSand >= 5.0 || _gm.State.HasCompletedFirstRun;
+
+            _gm.HelperSystem.ResetForRun();
+            _gm.AppealSystem.Recalculate();
+
+            int longEbbLv = _gm.State.GetUpgradeLevel("long_ebb");
+            _gm.TideClock.StartNewRun(_gm.State.CurrentStage, longEbbLv);
+            _gm.TideClock.IsPaused = false;
+
+            var tideData = _gm.Database.GetTide(_gm.State.CurrentStage);
+            _gm.SkyController.ApplyTide(tideData, true);
+            _gm.StructureViews.SetNightMode(tideData.IsNightFinale);
+            _gm.StructureViews.SyncAll();
+            _gm.StructureViews.PlaceStarterProps(cx, cy);
+            _gm.AgentViews.SyncAgents();
+            _gm.EnvironmentManager?.RefreshBoundaryMarkers();
+            _gm.TerrainBuilder.RebuildMesh(true);
+
+            if (expandedNow) _gm.CameraRig.PlayExpansionZoomOut(beachTier);
+            else _gm.CameraRig.SnapToBeachTier(beachTier, false);
+
+            return ResolveStartTip(expandedNow);
+        }
+
+        public float ComputeCoreCastleMaxHp()
+        {
+            return _gm.Database.Balance.CoreCastleBaseHp
+                * Mathf.Pow(1.30f, _gm.State.GetUpgradeLevel("core_shield"))
+                * _gm.Build.GetDurabilityMultiplier();
+        }
+
+        public double ComputeStartingSand()
+        {
+            int earlyLv = _gm.State.GetUpgradeLevel("early_start");
+            return _gm.Database.Balance.BaseStartSand
+                + (earlyLv > 0 ? 25.0 * Math.Pow(1.85, earlyLv) : 0.0);
+        }
+
+        public double ComputeStartingWater()
+        {
+            if (!_gm.State.IsWaterUnlocked) return 0.0;
+            int earlyLv = _gm.State.GetUpgradeLevel("early_start");
+            return earlyLv > 0 ? 10.0 * Math.Pow(1.85, earlyLv) : 4.0;
+        }
+
+        public void UnlockAllForTest()
+        {
+            foreach (var u in _gm.Database.Upgrades)
+            {
+                if (u != null && !string.IsNullOrEmpty(u.Id))
+                    _gm.State.SetUpgradeLevel(u.Id, Mathf.Max(1, u.MaxLevel));
+            }
+            _gm.State.HighestUnlockedStage = 50;
+            _gm.State.HasCompletedFirstRun = true;
+            _gm.State.NotifyChanged();
+            _gm.Run.MoundRevealedThisRun = true;
+
+            int tier = _gm.State.GetBeachTier();
+            _gm.Grid.SetActiveTier(tier);
+            _gm.CameraRig.SnapToBeachTier(tier, true);
+            _gm.EnvironmentManager?.RefreshBoundaryMarkers();
+            _gm.TerrainBuilder.RebuildMesh(true);
+        }
+
+        private void PlaceCoreCastle(out int coreX, out int coreY)
+        {
+            coreX = _gm.Database.Balance.CoreCastleX;
+            coreY = _gm.Database.Balance.CoreCastleY;
+            int coreIdx = _gm.Grid.Index(coreX, coreY);
+            var mound = _gm.Database.GetBuilding("mound");
+            float coreHp = ComputeCoreCastleMaxHp();
+
+            _gm.Grid.Cells[coreIdx].StructureId = "mound";
+            _gm.Grid.Cells[coreIdx].StructureLevel = 1;
+            _gm.Grid.Cells[coreIdx].StructureHeightCm = mound != null ? mound.HeightPerLevelCm : 12f;
+            _gm.Grid.Cells[coreIdx].MaxHp = coreHp;
+            _gm.Grid.Cells[coreIdx].Hp = coreHp;
+            _gm.Grid.Cells[coreIdx].IsCoreCastle = true;
+        }
+
+        private string ResolveStartTip(bool expandedNow)
+        {
+            if (_gm.State.CurrentStage == 1 && !_gm.State.HasCompletedFirstRun)
+                return "해변을 클릭해 모래를 모아 보세요!";
+            if (expandedNow)
+                return $"새 해변 개방! {_gm.State.GetBeachTierLabel()}에 도착했어요!";
+            if (_gm.State.CurrentStage % 10 == 0)
+                return $"스테이지 {_gm.State.CurrentStage} 보스 만조! 끝까지 버텨 내세요!";
+            return $"스테이지 {_gm.State.CurrentStage} 시작 - {_gm.State.GetBeachTierLabel()}";
+        }
+    }
+}

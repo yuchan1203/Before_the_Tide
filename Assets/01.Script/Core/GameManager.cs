@@ -74,9 +74,9 @@ namespace BeforeTheTide.Core
 
         public bool IsReady { get; private set; }
         public SettlementSummary LastSettlement { get; private set; }
-        public string SaveStatusText { get; private set; } = "";
+        public string SaveStatusText => _saveCoordinator.StatusText;
         public float TimeSpeed { get; private set; } = 1f;
-        public int StructuresCollapsedThisWave { get; private set; }
+        public int StructuresCollapsedThisWave => _feedback != null ? _feedback.StructuresCollapsedThisWave : 0;
 
         public event Action OnInitialized;
         public event Action<int, string, Color> OnFloatingText;
@@ -87,10 +87,11 @@ namespace BeforeTheTide.Core
         public event Action OnNewRunStarted;
         public event Action OnToolChanged;
 
-        private float _autoSaveTimer;
+        private readonly GameSaveCoordinator _saveCoordinator = new GameSaveCoordinator();
+        private RunSetupService _runSetup;
+        private GameFeedbackCoordinator _feedback;
+        private ToolInputRouter _inputRouter;
         private float _hitstopTimer;
-        private int _lastStartedTier = -1;
-        private readonly List<string> _visibleToolOrder = new List<string>(16);
 
         private void Awake()
         {
@@ -113,10 +114,7 @@ namespace BeforeTheTide.Core
             State = new GameState();
             Run = new RunState();
 
-            SaveData loaded = SessionContext.InitialSaveData;
-            if (loaded == null)
-                loaded = await SessionContext.Repository.LoadAsync(SessionContext.Auth.UserId, SessionContext.Auth.AccessToken);
-            State.LoadFromSaveData(loaded);
+            await _saveCoordinator.LoadInitialAsync(State);
 
             if (AudioManager != null)
             {
@@ -125,6 +123,48 @@ namespace BeforeTheTide.Core
                 AudioManager.SetVolumes(State.MusicVolume, State.SfxVolume);
             }
 
+            InitializeSystems();
+            InitializeSceneViews();
+            _runSetup = new RunSetupService(this);
+
+            _inputRouter = new ToolInputRouter(
+                this,
+                (idx, text, col) => OnFloatingText?.Invoke(idx, text, col),
+                () => OnToolChanged?.Invoke());
+
+            _feedback = new GameFeedbackCoordinator(
+                this,
+                (idx, text, col) => OnFloatingText?.Invoke(idx, text, col),
+                tip => OnTipRequested?.Invoke(tip),
+                () => OnToolChanged?.Invoke(),
+                HandleCoreCastleCollapsed,
+                () => FinishRunAndSettle(true),
+                duration => _hitstopTimer = duration,
+                () => _ = SaveGameAsync());
+
+            GridInput.Initialize(
+                Grid,
+                CameraRig.Camera,
+                IsCurrentToolDraggable,
+                IsCurrentToolRepeatable,
+                () => Run.IsPaused || Run.IsSettling || Run.IsInShop || Run.IsEndingShown);
+
+            _inputRouter.BindInputEvents();
+            _feedback.BindAll();
+
+            if (HudController != null)
+                HudController.Initialize(this);
+
+            StartRun();
+            IsReady = true;
+            OnInitialized?.Invoke();
+
+            if (!string.IsNullOrEmpty(SessionContext.StatusNotice))
+                OnTipRequested?.Invoke(SessionContext.StatusNotice);
+        }
+
+        private void InitializeSystems()
+        {
             Grid = new BeachGrid(Database.Balance);
             Wallet = new Wallet();
             Fever = new FeverSystem();
@@ -142,7 +182,10 @@ namespace BeforeTheTide.Core
             AppealSystem.Initialize(Database, State, Run, Grid, Wallet, () => Fever.CurrentMultiplier);
             Settlement = new SettlementSystem(Database, State, Run, Grid, Wallet, AppealSystem);
             Shop = new UpgradeShopSystem(Database, State);
+        }
 
+        private void InitializeSceneViews()
+        {
             TerrainBuilder.Initialize(Grid, ToonSandMaterial);
             CameraRig.Initialize(Grid, Database.Balance);
             TideClock.Initialize(Database);
@@ -158,242 +201,6 @@ namespace BeforeTheTide.Core
             if (VfxManager != null) VfxManager.Initialize(VisualCatalog);
             if (EnvironmentManager != null) EnvironmentManager.Initialize(VisualCatalog, Grid, EnvironmentRoot);
             SkyController.Initialize(SunLight, CameraRig.Camera);
-
-            GridInput.Initialize(
-                Grid,
-                CameraRig.Camera,
-                IsCurrentToolDraggable,
-                IsCurrentToolRepeatable,
-                () => Run.IsPaused || Run.IsSettling || Run.IsInShop || Run.IsEndingShown);
-
-            BindEvents();
-
-            if (HudController != null)
-                HudController.Initialize(this);
-
-            StartRun();
-            IsReady = true;
-            OnInitialized?.Invoke();
-
-            if (!string.IsNullOrEmpty(SessionContext.StatusNotice))
-                OnTipRequested?.Invoke(SessionContext.StatusNotice);
-        }
-
-        private void BindEvents()
-        {
-            GridInput.OnCellClicked += HandleCellClicked;
-            GridInput.OnCellHovered += HandleCellHovered;
-            GridInput.OnLineDragCommitted += HandleLineDrag;
-            GridInput.OnRightClickCancel += () => SelectTool("dig");
-            GridInput.OnHotkeyPressed += HandleHotkey;
-            GridInput.OnSkillHotkeyPressed += HandleSkillHotkey;
-
-            Fever.OnFeverStarted += () =>
-            {
-                AudioManager?.PlayConfirm();
-                OnTipRequested?.Invoke("황금 썰물 피버 발동! 10초 동안 모든 생산 x2!");
-                VfxManager?.PlaySparkle(Grid.CellToWorldTop(Database.Balance.CoreCastleX, Database.Balance.CoreCastleY), 24);
-            };
-
-            ActiveSkills.OnRapidTampActivated += healed =>
-            {
-                AudioManager?.PlayConfirm();
-                VfxManager?.PlaySparkle(Grid.CellToWorldTop(Database.Balance.CoreCastleX, Database.Balance.CoreCastleY), 20);
-                OnTipRequested?.Invoke($"빠른 다지기! 구조물 {healed}개 회복 + 5초간 피해 50% 감소!");
-            };
-
-            ActiveSkills.OnWaveBreakerActivated += brokeNow =>
-            {
-                AudioManager?.PlayWater();
-                CameraRig.TriggerShake(0.12f, 0.25f);
-                OnTipRequested?.Invoke(brokeNow ? "파도 가르개! 현재 파도 위력 40% 약화!" : "파도 가르개 준비! 다음 파도 위력 40% 약화!");
-            };
-
-            WaveDirector.OnWaveBroken += spec =>
-            {
-                VfxManager?.PlayWaveFoam(new Vector3(Database.Balance.CoreCastleX + 0.5f, 0.4f, 0.5f));
-            };
-
-            Harvester.OnHarvested += (idx, kind, amt) =>
-            {
-                float bonus = (State.IsFeverUnlocked && Fever.IsActive) ? Fever.MultiplierWhenActive - 1f : 0f;
-                if (bonus > 0f)
-                {
-                    if (kind == ResourceKind.Sand) Wallet.AddSand(amt * bonus, false);
-                    else Wallet.AddWater(amt * bonus, false);
-                }
-                double shown = amt * (1f + bonus);
-                if (State.IsFeverUnlocked) Fever.AddCharge(5f);
-
-                Vector3 wp = Grid.CellToWorldTop(idx % Grid.Width, idx / Grid.Width);
-                if (kind == ResourceKind.Sand)
-                {
-                    AudioManager?.PlayDig();
-                    VfxManager?.PlaySandDig(wp);
-                    OnFloatingText?.Invoke(idx, $"+{NumberFormat.Format(shown)} 모래", new Color(0.98f, 0.85f, 0.45f));
-                    if (!Run.MoundRevealedThisRun && Wallet.Sand >= 5.0)
-                    {
-                        Run.MoundRevealedThisRun = true;
-                        OnToolChanged?.Invoke();
-                        OnTipRequested?.Invoke("모래 5개 달성! 하단 [모래 더미]로 본성 앞을 막아 보세요!");
-                    }
-                }
-                else
-                {
-                    AudioManager?.PlayWater();
-                    VfxManager?.PlayWaterSplash(wp);
-                    OnFloatingText?.Invoke(idx, $"+{NumberFormat.Format(shown)} 물", new Color(0.50f, 0.90f, 0.96f));
-                }
-            };
-
-            Build.OnBuilt += (idx, id, lv) =>
-            {
-                var def = Database.GetBuilding(id);
-                Vector3 wp = Grid.CellToWorldTop(idx % Grid.Width, idx / Grid.Width);
-                if (State.IsFeverUnlocked)
-                    Fever.AddCharge(id == "tower" || id == "sand_gate" || id == "seawall" ? 10f : 6f);
-                if (id == "tower" || id == "seawall" || id == "sand_gate" || id == "lighthouse")
-                    AudioManager?.PlayHeavyBuild();
-                else
-                    AudioManager?.PlayBuild();
-                VfxManager?.PlayBuildPop(wp);
-
-                if (AppealSystem.HasCitadelSynergy(idx % Grid.Width, idx / Grid.Width))
-                {
-                    VfxManager?.PlaySparkle(wp, 10);
-                    OnFloatingText?.Invoke(idx, $"{def?.DisplayName ?? id} 시너지!", new Color(1f, 0.88f, 0.25f));
-                }
-                else
-                {
-                    string label = id == "trench" ? $"도랑 +{Mathf.RoundToInt((float)(def.DigSandReward + State.GetUpgradeLevel("deep_trench") * 4))}" : $"{def?.DisplayName ?? id}!";
-                    OnFloatingText?.Invoke(idx, label, new Color(1f, 0.96f, 0.72f));
-                }
-            };
-
-            Build.OnFlagPlaced += idx =>
-            {
-                AudioManager?.PlayConfirm();
-                VfxManager?.PlaySparkle(Grid.CellToWorldTop(idx % Grid.Width, idx / Grid.Width), 12);
-                OnFloatingText?.Invoke(idx, "깃발 +20%!", new Color(1f, 0.84f, 0.28f));
-            };
-
-            Build.OnBuildRejected += (idx, reason) =>
-            {
-                AudioManager?.PlayError();
-                OnFloatingText?.Invoke(idx, reason, new Color(0.95f, 0.42f, 0.36f));
-            };
-
-            Repair.OnRepaired += (idx, healed) =>
-            {
-                AudioManager?.PlayBuild();
-                VfxManager?.PlayBuildPop(Grid.CellToWorldTop(idx % Grid.Width, idx / Grid.Width));
-                OnFloatingText?.Invoke(idx, $"수리 +{Mathf.RoundToInt(healed)}", new Color(0.45f, 0.95f, 0.55f));
-            };
-
-            Shells.OnBeforePickup += idx =>
-            {
-                Vector3 target = Grid.CellToWorldTop(Database.Balance.CoreCastleX, Database.Balance.CoreCastleY) + new Vector3(0f, 1.8f, 0f);
-                StructureViews?.LaunchPickupVisual(idx, target);
-            };
-
-            Shells.OnShellPicked += (idx, amt, combo) =>
-            {
-                AudioManager?.PlayShell(combo);
-                if (State.IsFeverUnlocked) Fever.AddCharge(8f);
-                VfxManager?.PlaySparkle(Grid.CellToWorldTop(idx % Grid.Width, idx / Grid.Width), 10);
-                OnFloatingText?.Invoke(idx, $"+{amt} 조개", new Color(0.98f, 0.82f, 0.26f));
-            };
-
-            Shells.OnBottlePicked += (idx, glass, bonusShells) =>
-            {
-                AudioManager?.PlayGlass();
-                AudioManager?.PlayConfirm();
-                if (State.IsFeverUnlocked) Fever.AddCharge(18f);
-                VfxManager?.PlaySparkle(Grid.CellToWorldTop(idx % Grid.Width, idx / Grid.Width), 20);
-                OnFloatingText?.Invoke(idx, $"표류병! 유리 +{glass}", new Color(0.48f, 0.94f, 1.0f));
-                OnTipRequested?.Invoke($"표류 유리병! 바다유리 +{glass}, 조개 +{bonusShells}!");
-            };
-
-            Damage.OnStructureDamaged += (idx, amt) =>
-            {
-                StructureViews?.PlayHitRecoil(idx);
-            };
-
-            Damage.OnStructureCollapsed += (idx, oldId) =>
-            {
-                StructuresCollapsedThisWave++;
-                AudioManager?.PlayCollapse();
-                VfxManager?.PlayCollapseDust(Grid.CellToWorldCenter(idx % Grid.Width, idx / Grid.Width));
-                OnFloatingText?.Invoke(idx, "무너짐!", new Color(0.95f, 0.38f, 0.30f));
-            };
-
-            Damage.OnCoreCastleCollapsed += HandleCoreCastleCollapsed;
-
-            WaveDirector.OnWaveSurgeStarted += spec =>
-            {
-                StructuresCollapsedThisWave = 0;
-                bool big = spec.IsBigWave || spec.IsHighTideWave || spec.IsGreatTide || spec.IsBossWave;
-                AudioManager?.PlayWaveCrash(big);
-                CameraRig.TriggerShake(big ? 0.24f : 0.10f, big ? 0.55f : 0.30f);
-                if (big && !Run.IsPaused && !Run.IsSettling && !Run.IsInShop)
-                    _hitstopTimer = 0.048f;
-
-                int step = Mathf.Max(1, WaveDirector.Solver.FloodedCount / 18);
-                for (int i = 0; i < WaveDirector.Solver.FloodedCount; i += step)
-                {
-                    int idx = WaveDirector.Solver.FloodedOrder[i];
-                    if (WaveDirector.Solver.IsEdge[idx])
-                        VfxManager?.PlayWaveFoam(Grid.CellToWorldCenter(idx % Grid.Width, idx / Grid.Width));
-                }
-
-                if (spec.IsGreatTide)
-                    OnTipRequested?.Invoke("최후의 대조수! 본성을 지켜 내세요!");
-                else if (spec.IsBossWave && spec.IsHighTideWave)
-                    OnTipRequested?.Invoke("보스 만조 파도가 밀려옵니다!");
-                else if (spec.IsHighTideWave)
-                    OnTipRequested?.Invoke("마지막 만조 파도예요!");
-            };
-
-            WaveDirector.OnWaveImpactCompleted += (spec, isFinal) =>
-            {
-                Run.TutorialFirstWaveDone = true;
-                if (Run.CoreCollapsedThisRun) return;
-                Run.WavesClearedThisRun = Mathf.Min(TideClock.TotalWaves, Run.WavesClearedThisRun + 1);
-
-                if (!isFinal)
-                {
-                    if (StructuresCollapsedThisWave == 0)
-                    {
-                        AppealSystem.DefenseStreak = Mathf.Min(10, AppealSystem.DefenseStreak + 1);
-                        AppealSystem.MarkDirty();
-                    }
-                    else
-                    {
-                        AppealSystem.DefenseStreak = 0;
-                        AppealSystem.MarkDirty();
-                    }
-                }
-
-                if (State.AreShellsUnlocked)
-                {
-                    float bonusMult = spec.IsEarlyCalled ? (1f + Database.Balance.EarlyWaveShellBonus) : 1f;
-                    int dropped = Shells.SpawnFromWave(WaveDirector.Solver, spec.Volume, bonusMult);
-                    if (dropped > 0 && !isFinal)
-                    {
-                        string earlyTag = spec.IsEarlyCalled ? " (조기 +50%)" : "";
-                        OnTipRequested?.Invoke($"조개 {dropped}개 도착{earlyTag}!");
-                    }
-                }
-            };
-
-            WaveDirector.OnFinalFlattenComplete += () => FinishRunAndSettle(true);
-
-            Shop.OnUpgraded += (u, lv) =>
-            {
-                AudioManager?.PlayGlass();
-                OnToolChanged?.Invoke();
-                _ = SaveGameAsync();
-            };
         }
 
         private void HandleCoreCastleCollapsed(int idx)
@@ -408,69 +215,15 @@ namespace BeforeTheTide.Core
 
         public void StartRun()
         {
-            Run.ResetForNewRun();
-            Fever.Reset();
-            ActiveSkills.ResetForRun();
-            AppealSystem.DefenseStreak = 0;
             _hitstopTimer = 0f;
-
-            int beachTier = State.GetBeachTier();
-            bool expandedNow = (_lastStartedTier >= 0 && beachTier > _lastStartedTier);
-            _lastStartedTier = beachTier;
-
-            Grid.ResetGrid(beachTier);
-            WaveDirector.ResetState();
-            Shells.ClearAll();
-
-            // Place core castle starter mound at exact same spot every run
-            int cx = Database.Balance.CoreCastleX;
-            int cy = Database.Balance.CoreCastleY;
-            int coreIdx = Grid.Index(cx, cy);
-            var mound = Database.GetBuilding("mound");
-            float coreHp = Database.Balance.CoreCastleBaseHp * Mathf.Pow(1.30f, State.GetUpgradeLevel("core_shield")) * Build.GetDurabilityMultiplier();
-            Grid.Cells[coreIdx].StructureId = "mound";
-            Grid.Cells[coreIdx].StructureLevel = 1;
-            Grid.Cells[coreIdx].StructureHeightCm = mound != null ? mound.HeightPerLevelCm : 12f;
-            Grid.Cells[coreIdx].MaxHp = coreHp;
-            Grid.Cells[coreIdx].Hp = coreHp;
-            Grid.Cells[coreIdx].IsCoreCastle = true;
-
-            int earlyLv = State.GetUpgradeLevel("early_start");
-            double startSand = Database.Balance.BaseStartSand + (earlyLv > 0 ? 25.0 * Math.Pow(1.85, earlyLv) : 0.0);
-            double startWater = State.IsWaterUnlocked ? (earlyLv > 0 ? 10.0 * Math.Pow(1.85, earlyLv) : 4.0) : 0.0;
-            Wallet.ResetForRun(startSand, startWater, 0.0);
-            Run.MoundRevealedThisRun = startSand >= 5.0 || State.HasCompletedFirstRun;
-
-            HelperSystem.ResetForRun();
-            AppealSystem.Recalculate();
-
-            int longEbbLv = State.GetUpgradeLevel("long_ebb");
-            TideClock.StartNewRun(State.CurrentStage, longEbbLv);
-            TideClock.IsPaused = false;
-
-            var tideData = Database.GetTide(State.CurrentStage);
-            SkyController.ApplyTide(tideData, true);
-            StructureViews.SetNightMode(tideData.IsNightFinale);
-            StructureViews.SyncAll();
-            StructureViews.PlaceStarterProps(cx, cy);
-            AgentViews.SyncAgents();
-            EnvironmentManager?.RefreshBoundaryMarkers();
-            TerrainBuilder.RebuildMesh(true);
-            if (expandedNow) CameraRig.PlayExpansionZoomOut(beachTier);
-            else CameraRig.SnapToBeachTier(beachTier, false);
-
+            string startTip = _runSetup.PrepareAndStartNewRun();
             Time.timeScale = TimeSpeed;
+
             OnNewRunStarted?.Invoke();
             OnToolChanged?.Invoke();
 
-            if (State.CurrentStage == 1 && !State.HasCompletedFirstRun)
-                OnTipRequested?.Invoke("해변을 클릭해 모래를 모아 보세요!");
-            else if (expandedNow)
-                OnTipRequested?.Invoke($"새 해변 개방! {State.GetBeachTierLabel()}에 도착했어요!");
-            else if (State.CurrentStage % 10 == 0)
-                OnTipRequested?.Invoke($"스테이지 {State.CurrentStage} 보스 만조! 끝까지 버텨 내세요!");
-            else
-                OnTipRequested?.Invoke($"스테이지 {State.CurrentStage} 시작 - {State.GetBeachTierLabel()}");
+            if (!string.IsNullOrEmpty(startTip))
+                OnTipRequested?.Invoke(startTip);
         }
 
         public void SelectStageAndStart(int stage)
@@ -535,10 +288,7 @@ namespace BeforeTheTide.Core
             }
         }
 
-        public void OpenGlassShopFromSettlement()
-        {
-            OpenSkillTree();
-        }
+        public void OpenGlassShopFromSettlement() => OpenSkillTree();
 
         public void StartNextTideFromShop()
         {
@@ -548,142 +298,11 @@ namespace BeforeTheTide.Core
             StartRun();
         }
 
-        public void SelectTool(string toolId)
-        {
-            if (string.IsNullOrEmpty(toolId)) toolId = "dig";
-            Run.ActiveToolId = toolId;
-            AudioManager?.PlayUiClick();
-            OnToolChanged?.Invoke();
-        }
-
-        public IReadOnlyList<string> GetVisibleToolOrder()
-        {
-            _visibleToolOrder.Clear();
-            _visibleToolOrder.Add("dig");
-            if (Run.MoundRevealedThisRun || State.HasCompletedFirstRun)
-                _visibleToolOrder.Add("mound");
-            if (State.IsWaterUnlocked)
-            {
-                _visibleToolOrder.Add("water");
-                _visibleToolOrder.Add("repair");
-            }
-            foreach (var bDef in Database.Buildings)
-            {
-                if (bDef == null || bDef.Id == "mound") continue;
-                if (Build.IsBuildingUnlocked(bDef))
-                    _visibleToolOrder.Add(bDef.Id);
-            }
-            return _visibleToolOrder;
-        }
-
-        public bool IsCurrentToolDraggable()
-        {
-            if (!State.CanUseDragBuild) return false;
-            var b = Database?.GetBuilding(Run.ActiveToolId);
-            return b != null && b.IsDraggable;
-        }
-
-        public bool IsCurrentToolRepeatable()
-        {
-            if (!State.CanUseHoldDig) return false;
-            return Run.ActiveToolId == "dig" || Run.ActiveToolId == "water";
-        }
-
-        private void HandleHotkey(int slot)
-        {
-            var order = GetVisibleToolOrder();
-            int idx = slot - 1;
-            if (idx >= 0 && idx < order.Count)
-                SelectTool(order[idx]);
-        }
-
-        private void HandleSkillHotkey(int slot)
-        {
-            if (slot == 1) TryUseRapidTamp();
-            else if (slot == 2) TryUseWaveBreaker();
-        }
-
-        private void HandleCellHovered(int x, int y)
-        {
-            if (Run.IsPaused || Run.IsSettling || Run.IsInShop || Run.IsEndingShown) return;
-            if (State.CanUseSweepPickup && State.AreShellsUnlocked)
-            {
-                Shells.TrySweepAround(x, y, 1);
-            }
-        }
-
-        private void HandleCellClicked(int x, int y)
-        {
-            if (Run.IsPaused || Run.IsSettling || Run.IsInShop || Run.IsEndingShown) return;
-
-            if (State.AreShellsUnlocked && Shells.TryPickShell(x, y)) return;
-
-            string tool = Run.ActiveToolId;
-            if (tool == "dig")
-            {
-                int idx = Grid.Index(x, y);
-                ref Cell c = ref Grid.Cells[idx];
-                if (c.IsStandingStructure && c.Hp < c.MaxHp * 0.85f && Repair.TryManualRepair(x, y))
-                    return;
-                if (State.IsWaterUnlocked && Grid.IsWaterSourceCell(x, y) && !c.IsStandingStructure)
-                    Harvester.HarvestWater(x, y);
-                else
-                    Harvester.HarvestSand(x, y);
-                return;
-            }
-            if (tool == "water")
-            {
-                if (!State.IsWaterUnlocked) return;
-                if (!Harvester.HarvestWater(x, y))
-                {
-                    AudioManager?.PlayError();
-                    OnFloatingText?.Invoke(Grid.Index(x, y), "물가를 클릭해요!", new Color(0.55f, 0.85f, 0.95f));
-                }
-                return;
-            }
-            if (tool == "repair")
-            {
-                if (!Repair.TryManualRepair(x, y))
-                    OnFloatingText?.Invoke(Grid.Index(x, y), "수리할 곳을 눌러요", new Color(0.95f, 0.82f, 0.55f));
-                return;
-            }
-
-            if (!Build.TryBuild(tool, x, y, true))
-            {
-                int idx = Grid.Index(x, y);
-                if (Repair.CanRepairCell(idx)) Repair.TryManualRepair(x, y);
-            }
-        }
-
-        private void HandleLineDrag(List<Vector2Int> cells)
-        {
-            if (Run.IsPaused || Run.IsSettling || Run.IsInShop || Run.IsEndingShown) return;
-            Build.BuildLine(Run.ActiveToolId, cells);
-        }
-
-        public bool TryBuyEquipmentTool(string toolId)
-        {
-            var tool = Database.GetTool(toolId);
-            if (tool == null) return false;
-            if (tool.Kind == ToolKind.Sand)
-            {
-                var cur = Database.GetTool(Run.EquippedSandToolId);
-                if (cur != null && cur.TierIndex >= tool.TierIndex) return false;
-            }
-            else
-            {
-                var cur = Database.GetTool(Run.EquippedWaterToolId);
-                if (cur != null && cur.TierIndex >= tool.TierIndex) return false;
-            }
-
-            if (!Wallet.TrySpend(0, 0, tool.ShellCost)) return false;
-            if (tool.Kind == ToolKind.Sand) Run.EquippedSandToolId = tool.Id;
-            else Run.EquippedWaterToolId = tool.Id;
-
-            AudioManager?.PlayConfirm();
-            OnToolChanged?.Invoke();
-            return true;
-        }
+        public void SelectTool(string toolId) => _inputRouter?.SelectTool(toolId);
+        public IReadOnlyList<string> GetVisibleToolOrder() => _inputRouter != null ? _inputRouter.GetVisibleToolOrder() : Array.Empty<string>();
+        public bool IsCurrentToolDraggable() => _inputRouter != null && _inputRouter.IsCurrentToolDraggable();
+        public bool IsCurrentToolRepeatable() => _inputRouter != null && _inputRouter.IsCurrentToolRepeatable();
+        public bool TryBuyEquipmentTool(string toolId) => _inputRouter != null && _inputRouter.TryBuyEquipmentTool(toolId);
 
         public void SetPaused(bool paused)
         {
@@ -700,28 +319,11 @@ namespace BeforeTheTide.Core
 
         public void DebugUnlockAllForTest()
         {
-            foreach (var u in Database.Upgrades)
-            {
-                if (u != null && !string.IsNullOrEmpty(u.Id))
-                    State.SetUpgradeLevel(u.Id, Mathf.Max(1, u.MaxLevel));
-            }
-            State.HighestUnlockedStage = 50;
-            State.HasCompletedFirstRun = true;
-            State.NotifyChanged();
-            Run.MoundRevealedThisRun = true;
-            Grid.SetActiveTier(State.GetBeachTier());
-            CameraRig.SnapToBeachTier(State.GetBeachTier(), true);
-            EnvironmentManager?.RefreshBoundaryMarkers();
-            TerrainBuilder.RebuildMesh(true);
+            _runSetup?.UnlockAllForTest();
             OnToolChanged?.Invoke();
         }
 
-        public async Awaitable SaveGameAsync()
-        {
-            if (SessionContext.Repository == null || SessionContext.Auth == null || State == null) return;
-            var res = await SessionContext.Repository.SaveAsync(SessionContext.Auth.UserId, SessionContext.Auth.AccessToken, State.ToSaveData());
-            SaveStatusText = res.StatusMessage;
-        }
+        public Awaitable SaveGameAsync() => _saveCoordinator.SaveAsync(State);
 
         public void ReturnToTitle()
         {
@@ -732,8 +334,7 @@ namespace BeforeTheTide.Core
 
         public void ResetSaveCompletely()
         {
-            SessionContext.Repository?.ClearLocal();
-            State.ResetAll();
+            _saveCoordinator.ResetSave(State);
             StartRun();
         }
 
@@ -757,37 +358,9 @@ namespace BeforeTheTide.Core
 
             AudioManager?.SetTideProgress(TideClock.NormalizedProgress);
             EnvironmentManager?.SetSeaLevel(TideClock.SeaLevelCm);
+            _inputRouter?.UpdatePlacementPreview();
 
-            if (PlacementPreview != null && GridInput != null)
-            {
-                if (!Run.IsPaused && !Run.IsSettling && !Run.IsInShop && GridInput.PreviewCells.Count > 0)
-                {
-                    bool valid = true;
-                    string t = Run.ActiveToolId;
-                    if (t != "dig" && t != "water" && t != "repair")
-                    {
-                        var p0 = GridInput.PreviewCells[0];
-                        valid = Build.CanPlace(t, p0.x, p0.y, out _, out _);
-                    }
-                    else if (t == "water")
-                    {
-                        var p0 = GridInput.PreviewCells[0];
-                        valid = Grid.IsWaterSourceCell(p0.x, p0.y);
-                    }
-                    PlacementPreview.Show(GridInput.PreviewCells, valid);
-                }
-                else
-                {
-                    PlacementPreview.HideAll();
-                }
-            }
-
-            _autoSaveTimer += Time.unscaledDeltaTime;
-            if (_autoSaveTimer >= 60f)
-            {
-                _autoSaveTimer = 0f;
-                _ = SaveGameAsync();
-            }
+            _saveCoordinator.TickAutoSave(Time.unscaledDeltaTime, State);
         }
     }
 }

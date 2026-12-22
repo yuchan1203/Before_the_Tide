@@ -199,36 +199,10 @@ namespace BeforeTheTide.Build
             ref Cell cell = ref _grid.Cells[idx];
 
             if (def.IsFlagAttachment)
-            {
-                if (!_wallet.TrySpend(0, 0, cost.Shells)) return false;
-                cell.HasFlag = true;
-                _grid.NotifyCellChanged(idx);
-                OnFlagPlaced?.Invoke(idx);
-                return true;
-            }
+                return TryPlaceFlag(idx, ref cell, cost);
 
             if (def.Id == "trench")
-            {
-                ApplyTrenchDig(def, idx);
-                if (allowToolBonus)
-                {
-                    var sandTool = _db.GetTool(_runState.EquippedSandToolId);
-                    if (sandTool != null && sandTool.TrenchDoubleCell)
-                    {
-                        for (int d = 0; d < 4; d++)
-                        {
-                            int nx = x + AdjX[d];
-                            int ny = y + AdjY[d];
-                            if (CanPlace("trench", nx, ny, out _, out _))
-                            {
-                                ApplyTrenchDig(def, _grid.Index(nx, ny));
-                                break;
-                            }
-                        }
-                    }
-                }
-                return true;
-            }
+                return TryDigTrenchWithBonus(def, x, y, idx, allowToolBonus);
 
             if (!_wallet.TrySpend(cost.Sand, cost.Water, cost.Shells)) return false;
 
@@ -238,60 +212,14 @@ namespace BeforeTheTide.Build
             cell.HasRuins = false;
             cell.RuinsHeightCm = 0f;
 
-            if (def.IsDrain)
-            {
-                cell.StructureHeightCm = def.HeightPerLevelCm; // negative
-                cell.Hp = 999f;
-                cell.MaxHp = 999f;
-            }
-            else if (def.IsShellDecor)
-            {
-                cell.StructureHeightCm = 0f;
-                cell.Hp = 999f;
-                cell.MaxHp = 999f;
-            }
-            else
-            {
-                cell.StructureHeightCm = def.HeightPerLevelCm * cell.StructureLevel;
-                float newMaxHp = def.HpPerLevel * cell.StructureLevel * GetDurabilityMultiplier();
-                if (isNewStructure)
-                {
-                    cell.MaxHp = newMaxHp;
-                    cell.Hp = newMaxHp;
-                    _runState.TotalBuiltCount++;
-                }
-                else
-                {
-                    float gain = newMaxHp - cell.MaxHp;
-                    cell.MaxHp = newMaxHp;
-                    cell.Hp = Mathf.Min(newMaxHp, cell.Hp + Mathf.Max(def.HpPerLevel, gain));
-                }
-            }
+            ApplyStructureStats(def, ref cell, isNewStructure);
 
             if (def.Id == "tower")
             {
                 _runState.TutorialBuiltTower = true;
                 RecordTowerFloor(cell.StructureLevel);
-
-                // Big bucket bonus: stamp a second floor immediately if affordable
                 if (allowToolBonus)
-                {
-                    var waterTool = _db.GetTool(_runState.EquippedWaterToolId);
-                    if (waterTool != null && waterTool.TowerDoubleFloor && cell.StructureLevel < GetMaxLevel(def))
-                    {
-                        var extraCost = ComputeLevelCost(def, x, y, cell.StructureLevel + 1, false);
-                        if (_wallet.TrySpend(extraCost.Sand, extraCost.Water, extraCost.Shells))
-                        {
-                            cell.StructureLevel++;
-                            cell.StructureHeightCm = def.HeightPerLevelCm * cell.StructureLevel;
-                            float boostMax = def.HpPerLevel * cell.StructureLevel * GetDurabilityMultiplier();
-                            float delta = boostMax - cell.MaxHp;
-                            cell.MaxHp = boostMax;
-                            cell.Hp = Mathf.Min(boostMax, cell.Hp + Mathf.Max(def.HpPerLevel, delta));
-                            RecordTowerFloor(cell.StructureLevel);
-                        }
-                    }
-                }
+                    TryApplyTowerDoubleFloorBonus(def, x, y, ref cell);
             }
             else if (def.Id == "lighthouse")
             {
@@ -302,6 +230,88 @@ namespace BeforeTheTide.Build
             _grid.NotifyCellChanged(idx);
             OnBuilt?.Invoke(idx, def.Id, cell.StructureLevel);
             return true;
+        }
+
+        private bool TryPlaceFlag(int idx, ref Cell cell, BuildCost cost)
+        {
+            if (!_wallet.TrySpend(0, 0, cost.Shells)) return false;
+            cell.HasFlag = true;
+            _grid.NotifyCellChanged(idx);
+            OnFlagPlaced?.Invoke(idx);
+            return true;
+        }
+
+        private bool TryDigTrenchWithBonus(BuildingData def, int x, int y, int idx, bool allowToolBonus)
+        {
+            ApplyTrenchDig(def, idx);
+            if (!allowToolBonus) return true;
+
+            var sandTool = _db.GetTool(_runState.EquippedSandToolId);
+            if (sandTool == null || !sandTool.TrenchDoubleCell) return true;
+
+            for (int d = 0; d < 4; d++)
+            {
+                int nx = x + AdjX[d];
+                int ny = y + AdjY[d];
+                if (CanPlace("trench", nx, ny, out _, out _))
+                {
+                    ApplyTrenchDig(def, _grid.Index(nx, ny));
+                    break;
+                }
+            }
+            return true;
+        }
+
+        private void ApplyStructureStats(BuildingData def, ref Cell cell, bool isNewStructure)
+        {
+            if (def.IsDrain)
+            {
+                cell.StructureHeightCm = def.HeightPerLevelCm; // negative
+                cell.Hp = 999f;
+                cell.MaxHp = 999f;
+                return;
+            }
+            if (def.IsShellDecor)
+            {
+                cell.StructureHeightCm = 0f;
+                cell.Hp = 999f;
+                cell.MaxHp = 999f;
+                return;
+            }
+
+            cell.StructureHeightCm = def.HeightPerLevelCm * cell.StructureLevel;
+            float newMaxHp = def.HpPerLevel * cell.StructureLevel * GetDurabilityMultiplier();
+            if (isNewStructure)
+            {
+                cell.MaxHp = newMaxHp;
+                cell.Hp = newMaxHp;
+                _runState.TotalBuiltCount++;
+            }
+            else
+            {
+                float gain = newMaxHp - cell.MaxHp;
+                cell.MaxHp = newMaxHp;
+                cell.Hp = Mathf.Min(newMaxHp, cell.Hp + Mathf.Max(def.HpPerLevel, gain));
+            }
+        }
+
+        private void TryApplyTowerDoubleFloorBonus(BuildingData def, int x, int y, ref Cell cell)
+        {
+            var waterTool = _db.GetTool(_runState.EquippedWaterToolId);
+            if (waterTool == null || !waterTool.TowerDoubleFloor || cell.StructureLevel >= GetMaxLevel(def))
+                return;
+
+            var extraCost = ComputeLevelCost(def, x, y, cell.StructureLevel + 1, false);
+            if (!_wallet.TrySpend(extraCost.Sand, extraCost.Water, extraCost.Shells))
+                return;
+
+            cell.StructureLevel++;
+            cell.StructureHeightCm = def.HeightPerLevelCm * cell.StructureLevel;
+            float boostMax = def.HpPerLevel * cell.StructureLevel * GetDurabilityMultiplier();
+            float delta = boostMax - cell.MaxHp;
+            cell.MaxHp = boostMax;
+            cell.Hp = Mathf.Min(boostMax, cell.Hp + Mathf.Max(def.HpPerLevel, delta));
+            RecordTowerFloor(cell.StructureLevel);
         }
 
         private void ApplyTrenchDig(BuildingData def, int idx)

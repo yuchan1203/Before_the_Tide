@@ -4,63 +4,10 @@ using BeforeTheTide.Data;
 using BeforeTheTide.Prestige;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace BeforeTheTide.UI
 {
-    public class SkillNodeHoverProxy : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
-    {
-        public UpgradeData Data;
-        public SkillTreeController Owner;
-
-        public void OnPointerEnter(PointerEventData eventData)
-        {
-            Owner?.SetHoveredNode(Data);
-        }
-
-        public void OnPointerExit(PointerEventData eventData)
-        {
-            Owner?.ClearHoveredNode(Data);
-        }
-    }
-
-    public class SkillTreePanZoom : MonoBehaviour, IDragHandler, IScrollHandler
-    {
-        public RectTransform Content;
-        public float MinZoom = 0.50f;
-        public float MaxZoom = 1.35f;
-
-        public void OnDrag(PointerEventData eventData)
-        {
-            if (Content == null) return;
-            Content.anchoredPosition += eventData.delta;
-            ClampContent();
-        }
-
-        public void OnScroll(PointerEventData eventData)
-        {
-            if (Content == null) return;
-            float next = Mathf.Clamp(Content.localScale.x + eventData.scrollDelta.y * 0.08f, MinZoom, MaxZoom);
-            Content.localScale = Vector3.one * next;
-        }
-
-        public void ResetView(float defaultZoom = 0.72f)
-        {
-            if (Content == null) return;
-            Content.anchoredPosition = Vector2.zero;
-            Content.localScale = Vector3.one * defaultZoom;
-        }
-
-        private void ClampContent()
-        {
-            Vector2 p = Content.anchoredPosition;
-            p.x = Mathf.Clamp(p.x, -900f, 900f);
-            p.y = Mathf.Clamp(p.y, -700f, 700f);
-            Content.anchoredPosition = p;
-        }
-    }
-
     public class SkillTreeController : MonoBehaviour
     {
         private class NodeUi
@@ -111,8 +58,16 @@ namespace BeforeTheTide.UI
                 false).gameObject;
 
             var rtRoot = _rootGo.transform;
+            BuildViewport(rtRoot);
+            BuildHeader(rtRoot);
+            BuildTooltipBar(rtRoot);
 
-            // Pannable/Zoomable Viewport
+            BuildGraphNodes();
+            _rootGo.SetActive(false);
+        }
+
+        private void BuildViewport(Transform rtRoot)
+        {
             var vpGo = new GameObject("TreeViewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(SkillTreePanZoom));
             vpGo.transform.SetParent(rtRoot, false);
             var vpRt = vpGo.GetComponent<RectTransform>();
@@ -120,8 +75,7 @@ namespace BeforeTheTide.UI
             vpRt.anchorMax = Vector2.one;
             vpRt.offsetMin = new Vector2(0, 86);
             vpRt.offsetMax = new Vector2(0, -68);
-            var vpBg = vpGo.GetComponent<Image>();
-            vpBg.color = new Color(0.11f, 0.19f, 0.28f, 1f);
+            vpGo.GetComponent<Image>().color = new Color(0.11f, 0.19f, 0.28f, 1f);
 
             var contentGo = new GameObject("GraphContent", typeof(RectTransform));
             contentGo.transform.SetParent(vpGo.transform, false);
@@ -143,8 +97,10 @@ namespace BeforeTheTide.UI
             AddBranchAxisLabel(labelsLayer, "채집 / 자동화", new Vector2(-720, 200), UiBuilderHelper.WaterTeal);
             AddBranchAxisLabel(labelsLayer, "물길 / 방어", new Vector2(720, 200), new Color(0.50f, 0.90f, 0.56f));
             AddBranchAxisLabel(labelsLayer, "탐험 / 보상", new Vector2(0, -595), new Color(0.98f, 0.65f, 0.48f));
+        }
 
-            // Header bar
+        private void BuildHeader(Transform rtRoot)
+        {
             var header = UiBuilderHelper.CreatePanel(
                 "TreeHeader", rtRoot,
                 new Vector2(0, 1), new Vector2(1, 1),
@@ -165,7 +121,30 @@ namespace BeforeTheTide.UI
             _progressText.rectTransform.anchoredPosition = new Vector2(174f, 0f);
             _progressText.rectTransform.sizeDelta = new Vector2(140f, 0f);
 
-            // Stage Selector (free replay across 1..HighestUnlockedStage)
+            BuildStageSelector(header);
+
+            var centerBtn = UiBuilderHelper.CreateButton("CenterBtn", header, "중앙", _font, 16f, UiBuilderHelper.SandPanel, UiBuilderHelper.NavyInk, () =>
+            {
+                _panZoom.ResetView(0.72f);
+            });
+            UiBuilderHelper.SetRect(centerBtn.GetComponent<RectTransform>(), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-248, 0), new Vector2(76, 40));
+
+            var closeBtn = UiBuilderHelper.CreateButton("CloseBtn", header, "계속", _font, 16f, UiBuilderHelper.DeepOcean, Color.white, () =>
+            {
+                Close(false);
+            });
+            UiBuilderHelper.SetRect(closeBtn.GetComponent<RectTransform>(), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-164, 0), new Vector2(76, 40));
+
+            var goBtn = UiBuilderHelper.CreateButton("DeployBtn", header, "출격!", _font, 20f, UiBuilderHelper.BucketRed, Color.white, () =>
+            {
+                _rootGo.SetActive(false);
+                _gm.SelectStageAndStart(_previewStage);
+            });
+            UiBuilderHelper.SetRect(goBtn.GetComponent<RectTransform>(), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-62, 0), new Vector2(112, 42));
+        }
+
+        private void BuildStageSelector(Transform header)
+        {
             var stageBox = UiBuilderHelper.CreatePanel(
                 "StageSelector", header,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
@@ -188,28 +167,10 @@ namespace BeforeTheTide.UI
                 RefreshStageSelector();
             });
             UiBuilderHelper.SetRect(_nextStageBtn.GetComponent<RectTransform>(), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-22, 0), new Vector2(38, 36));
+        }
 
-            // Center & Deploy buttons
-            var centerBtn = UiBuilderHelper.CreateButton("CenterBtn", header, "중앙", _font, 16f, UiBuilderHelper.SandPanel, UiBuilderHelper.NavyInk, () =>
-            {
-                _panZoom.ResetView(0.72f);
-            });
-            UiBuilderHelper.SetRect(centerBtn.GetComponent<RectTransform>(), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-248, 0), new Vector2(76, 40));
-
-            var closeBtn = UiBuilderHelper.CreateButton("CloseBtn", header, "계속", _font, 16f, UiBuilderHelper.DeepOcean, Color.white, () =>
-            {
-                Close(false);
-            });
-            UiBuilderHelper.SetRect(closeBtn.GetComponent<RectTransform>(), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-164, 0), new Vector2(76, 40));
-
-            var goBtn = UiBuilderHelper.CreateButton("DeployBtn", header, "출격!", _font, 20f, UiBuilderHelper.BucketRed, Color.white, () =>
-            {
-                _rootGo.SetActive(false);
-                _gm.SelectStageAndStart(_previewStage);
-            });
-            UiBuilderHelper.SetRect(goBtn.GetComponent<RectTransform>(), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-62, 0), new Vector2(112, 42));
-
-            // Fixed Bottom Tooltip Bar (never covers graph nodes)
+        private void BuildTooltipBar(Transform rtRoot)
+        {
             var tipPanel = UiBuilderHelper.CreatePanel(
                 "TooltipBar", rtRoot,
                 new Vector2(0.5f, 0), new Vector2(0.5f, 0),
@@ -221,9 +182,6 @@ namespace BeforeTheTide.UI
                 "노드 위에 마우스를 올리면 효과가 표시됩니다 | 드래그: 이동 | 휠: 확대/축소",
                 _font, 17f, UiBuilderHelper.NavyInk, TextAlignmentOptions.Center);
             UiBuilderHelper.SetRect(_tooltipText.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-28, -8));
-
-            BuildGraphNodes();
-            _rootGo.SetActive(false);
         }
 
         private RectTransform CreateFullLayer(string name, Transform parent)
@@ -273,13 +231,9 @@ namespace BeforeTheTide.UI
                 var btn = UiBuilderHelper.CreateButton($"Node_{u.Id}", _nodesLayer, u.DisplayName, _font, 13f, UiBuilderHelper.SandPanel, UiBuilderHelper.NavyInk, () =>
                 {
                     if (_gm.Shop.TryBuy(capturedId))
-                    {
                         RefreshTree();
-                    }
                     else
-                    {
                         _gm.AudioManager?.PlayError();
-                    }
                 });
 
                 var rt = btn.GetComponent<RectTransform>();
@@ -305,7 +259,7 @@ namespace BeforeTheTide.UI
                     Data = u,
                     Btn = btn,
                     Bg = btn.GetComponent<Image>(),
-                    Label = btn.GetComponentInChildren<TextMeshProUGUI>(),
+                    Label = btnLbl,
                     Rt = rt,
                     LineToParent = lineImg
                 };
@@ -326,8 +280,7 @@ namespace BeforeTheTide.UI
             Vector2 dir = b - a;
             rt.sizeDelta = new Vector2(dir.magnitude, 6f);
             rt.anchoredPosition = (a + b) * 0.5f;
-            float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
-            rt.localRotation = Quaternion.Euler(0f, 0f, angle);
+            rt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
             return img;
         }
 
@@ -394,7 +347,7 @@ namespace BeforeTheTide.UI
                     n.LineToParent.gameObject.SetActive(visible);
                     if (visible)
                     {
-                        if (lv > 0) n.LineToParent.color = UiBuilderHelper.ShovelYellow; // glowing golden connector!
+                        if (lv > 0) n.LineToParent.color = UiBuilderHelper.ShovelYellow;
                         else if (state == SkillNodeState.Purchasable) n.LineToParent.color = new Color(0.98f, 0.94f, 0.80f, 0.95f);
                         else n.LineToParent.color = new Color(0.45f, 0.52f, 0.60f, 0.48f);
                     }
