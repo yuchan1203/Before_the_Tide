@@ -24,13 +24,18 @@ namespace BeforeTheTide.Core
             // A press that began on a button never digs, even if it slides off
             if (down) _holding = EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject();
             if (spaceDown) _holding = true;
-            if (!held && !space) _holding = false;
             if (!_holding) return false;
 
+            // Answered before the release check: at a low frame rate a quick tap goes down and up in one frame
             if (down || spaceDown)
             {
                 _repeatIn = holdInterval;
                 return true;
+            }
+            if (!held && !space)
+            {
+                _holding = false;
+                return false;
             }
             if (!canHold) return false;
             _repeatIn -= unscaledDt;
