@@ -70,6 +70,8 @@ unity command editor invoke_menu --path "BeforeTheTide/Rebuild All Assets & Scen
 
 ## 문서
 
+화면, UI, 연출을 만들거나 고칠 때는 먼저 `Docs/09_Design_And_Feel_Rules.md`를 읽고 따른다(04보다 우선).
+
 `Docs/README.md`가 목차다. 충돌하면 `08_Fun_Rework_Plan.md`가 01·02보다 우선하고, 작업 카드와 진행 상황은 `Docs/rework/`에 있다. 다만 다음은 문서와 현재 코드가 다르다. 관련 작업을 할 때는 어느 쪽이 맞는지 사용자에게 확인한다.
 
 - 스테이지는 50개가 아니라 10개(`BalanceData.MaxStage`), 2스테이지마다 해변이 한 단계 넓어진다. `GameState`에는 10과 이 간격이 상수로도 박혀 있어 `MaxStage`를 바꾸면 함께 고쳐야 한다.

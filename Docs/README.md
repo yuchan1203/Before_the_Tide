@@ -16,10 +16,12 @@
 | [06_Assets_And_Licenses.md](06_Assets_And_Licenses.md) | 임포트한 에셋 목록, 라이선스, 크레딧, ThirdParty 운영 규칙 |
 | [07_WebGL_Deploy_And_Schedule.md](07_WebGL_Deploy_And_Schedule.md) | 웹 빌드 설정, 웹 제약, 우선순위, 기술 위험 |
 | [08_Fun_Rework_Plan.md](08_Fun_Rework_Plan.md) | **재미 개편 설계 (우선 적용)** — D1~D13 결정, T01~T10 순서 |
+| [09_Design_And_Feel_Rules.md](09_Design_And_Feel_Rules.md) | **디자인과 게임 필 규칙 (화면·연출 작업에 우선 적용)** — 색 역할, 글자 크기, 연출 세기 |
 | [rework/PROGRESS.md](rework/PROGRESS.md) | 재미 개편 진행 표, 플레이 점검 A/B/C, 시작 프롬프트 |
 | [GEMINI.md](../GEMINI.md) | Gemini/에이전트 작업 규칙, Unity CLI 명령, 폰트/인코딩 제약 |
 
 > **충돌 시 우선순위**: `08_Fun_Rework_Plan.md` > `01_GameDesign.md`, `02_Systems_And_Balance.md`
+> 화면·UI·연출은 `09_Design_And_Feel_Rules.md` > `04_UI_Art_Sound.md`
 
 ## 작업 규칙
 
