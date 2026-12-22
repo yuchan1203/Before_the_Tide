@@ -1,7 +1,6 @@
 # 02. 시스템과 밸런스
 
-> 구현 위치: `Assets/03.Data/` (ScriptableObject), `ProjectBuilder`가 기획 수치를 에셋으로 생성.
-> 서버 연동 시 같은 수치를 Supabase 표에서 읽는다 ([05](05_Architecture_And_Server.md)).
+> 구현 위치: `Assets/03.Data/` (ScriptableObject), `ProjectBuilder`가 기획 수치를 에셋으로 생성 (로컬 전용, [05](05_Architecture_And_Server.md)).
 
 ## 자원
 

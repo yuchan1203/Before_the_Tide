@@ -19,10 +19,7 @@ namespace BeforeTheTide.UI
         public Material OceanWaterMaterial;
         public Transform DioramaRoot;
 
-        private GameObject _startStage;
-        private GameObject _loginPanel;
-        private TMP_InputField _emailInput;
-        private TMP_InputField _passwordInput;
+        private Button _startButton;
         private TextMeshProUGUI _statusText;
         private AudioManager _audio;
         private Transform _sailBoat;
@@ -30,7 +27,7 @@ namespace BeforeTheTide.UI
 
         private void Start()
         {
-            SessionContext.EnsureInitialized(SupabaseConfig, DatabaseAsset);
+            SessionContext.EnsureInitialized(null, DatabaseAsset);
             UiBuilderHelper.ActiveCatalog = VisualCatalog;
 
             _audio = FindAnyObjectByType<AudioManager>();
@@ -130,86 +127,27 @@ namespace BeforeTheTide.UI
             var sub = UiBuilderHelper.CreateText("Subtitle", titleBox, "Before the Tide - 파도가 오기 전에 모래성 왕국을 쌓아요", DefaultFont, 21f, UiBuilderHelper.MutedInk);
             UiBuilderHelper.SetRect(sub.rectTransform, new Vector2(0, 0.06f), new Vector2(1, 0.40f), Vector2.zero, Vector2.zero);
 
-            _startStage = new GameObject("StartStage", typeof(RectTransform));
-            _startStage.transform.SetParent(root, false);
-            var sRt = _startStage.GetComponent<RectTransform>();
-            sRt.anchorMin = Vector2.zero;
-            sRt.anchorMax = Vector2.one;
-            sRt.offsetMin = Vector2.zero;
-            sRt.offsetMax = Vector2.zero;
-
-            var startBtn = UiBuilderHelper.CreateButton("StartButton", _startStage.transform, "클릭해서 시작", DefaultFont, 32f, UiBuilderHelper.BucketRed, Color.white, () =>
+            _startButton = UiBuilderHelper.CreateButton("StartButton", root, "클릭해서 시작", DefaultFont, 32f, UiBuilderHelper.BucketRed, Color.white, () =>
             {
-                _audio?.UnlockAndStartAmbience();
-                _audio?.PlayConfirm();
-                _startStage.SetActive(false);
-                _loginPanel.SetActive(true);
+                _ = HandleStart();
             });
-            UiBuilderHelper.SetRect(startBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 96f), new Vector2(330f, 80f));
+            UiBuilderHelper.SetRect(_startButton.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 96f), new Vector2(330f, 80f));
 
-            _loginPanel = UiBuilderHelper.CreatePanel("LoginPanel", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-245f, -200f), new Vector2(245f, 118f), UiBuilderHelper.CreamSolid, true).gameObject;
-            var lp = _loginPanel.transform;
-
-            var lTitle = UiBuilderHelper.CreateText("LoginTitle", lp, "바닷가 입장하기", DefaultFont, 27f, UiBuilderHelper.NavyInk);
-            UiBuilderHelper.SetRect(lTitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -34f), new Vector2(400f, 40f));
-
-            bool hasServer = SupabaseConfig != null && SupabaseConfig.IsConfigured;
-            var modeLabel = UiBuilderHelper.CreateText("ModeLabel", lp, hasServer ? "서버 연동 활성 (Supabase)" : "로컬 저장 모드 (게스트 바로 가능)", DefaultFont, 17f, UiBuilderHelper.MutedInk);
-            UiBuilderHelper.SetRect(modeLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -66f), new Vector2(420f, 26f));
-
-            _emailInput = UiBuilderHelper.CreateInputField("EmailInput", lp, "email@example.com", DefaultFont, false);
-            UiBuilderHelper.SetRect(_emailInput.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(380f, 44f));
-
-            _passwordInput = UiBuilderHelper.CreateInputField("PasswordInput", lp, "비밀번호 (영문/숫자)", DefaultFont, true);
-            UiBuilderHelper.SetRect(_passwordInput.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -162f), new Vector2(380f, 44f));
-
-            var loginBtn = UiBuilderHelper.CreateButton("LoginBtn", lp, "로그인", DefaultFont, 21f, UiBuilderHelper.DeepOcean, Color.white, () => _ = HandleAuth(false));
-            UiBuilderHelper.SetRect(loginBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-98f, -218f), new Vector2(182f, 48f));
-
-            var signUpBtn = UiBuilderHelper.CreateButton("SignUpBtn", lp, "회원가입", DefaultFont, 21f, UiBuilderHelper.GoodGreen, Color.white, () => _ = HandleAuth(true));
-            UiBuilderHelper.SetRect(signUpBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(98f, -218f), new Vector2(182f, 48f));
-
-            var guestBtn = UiBuilderHelper.CreateButton("GuestBtn", lp, "게스트로 바로 시작", DefaultFont, 22f, UiBuilderHelper.BucketRed, Color.white, () => _ = HandleGuest());
-            UiBuilderHelper.SetRect(guestBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 44f), new Vector2(380f, 50f));
-
-            _statusText = UiBuilderHelper.CreateText("Status", lp, "", DefaultFont, 16f, UiBuilderHelper.BucketRed);
-            UiBuilderHelper.SetRect(_statusText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(440f, 24f));
-
-            _loginPanel.SetActive(false);
+            _statusText = UiBuilderHelper.CreateText("Status", root, "", DefaultFont, 18f, Color.white);
+            UiBuilderHelper.SetRect(_statusText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 44f), new Vector2(440f, 28f));
 
             var ver = UiBuilderHelper.CreateText("Footer", root, "Unity 6 | WebGL2 / PC | Kenney + Beach Low Poly", DefaultFont, 16f, new Color(1f, 1f, 1f, 0.9f), TextAlignmentOptions.BottomRight);
             UiBuilderHelper.SetRect(ver.rectTransform, new Vector2(0.5f, 0f), new Vector2(1f, 0.08f), new Vector2(-18f, 12f), new Vector2(-20f, 0f));
         }
 
-        private async Awaitable HandleAuth(bool isSignUp)
+        private async Awaitable HandleStart()
         {
             if (_busy) return;
             _busy = true;
-            _statusText.color = UiBuilderHelper.MutedInk;
-            _statusText.text = "처리 중...";
-            _audio?.PlayUiClick();
-
-            var res = isSignUp
-                ? await SessionContext.Auth.SignUpAsync(_emailInput.text, _passwordInput.text)
-                : await SessionContext.Auth.SignInAsync(_emailInput.text, _passwordInput.text);
-
-            if (!res.Success)
-            {
-                _statusText.color = UiBuilderHelper.BucketRed;
-                _statusText.text = res.ErrorMessage;
-                _busy = false;
-                return;
-            }
-            await EnterGameScene();
-        }
-
-        private async Awaitable HandleGuest()
-        {
-            if (_busy) return;
-            _busy = true;
-            _statusText.color = UiBuilderHelper.MutedInk;
-            _statusText.text = "해변으로 이동 중...";
-            _audio?.PlayUiClick();
+            if (_startButton != null) _startButton.interactable = false;
+            _audio?.UnlockAndStartAmbience();
+            _audio?.PlayConfirm();
+            if (_statusText != null) _statusText.text = "해변으로 이동 중...";
             await SessionContext.Auth.SignInGuestAsync();
             await EnterGameScene();
         }
