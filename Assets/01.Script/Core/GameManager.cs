@@ -115,6 +115,7 @@ namespace BeforeTheTide.Core
             Run = new RunState();
 
             await _saveCoordinator.LoadInitialAsync(State);
+            State.EnsureStarterUpgrades(Database.Balance.StarterUpgradeIds);
 
             if (AudioManager != null)
             {
@@ -335,6 +336,7 @@ namespace BeforeTheTide.Core
         public void ResetSaveCompletely()
         {
             _saveCoordinator.ResetSave(State);
+            State.EnsureStarterUpgrades(Database.Balance.StarterUpgradeIds);
             StartRun();
         }
 

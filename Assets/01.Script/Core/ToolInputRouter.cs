@@ -163,12 +163,55 @@ namespace BeforeTheTide.Core
             {
                 int idx = _gm.Grid.Index(x, y);
                 ref Cell c = ref _gm.Grid.Cells[idx];
-                if (c.IsStandingStructure && c.Hp < c.MaxHp * 0.85f && _gm.Repair.TryManualRepair(x, y))
-                    return;
-                if (_gm.State.IsWaterUnlocked && _gm.Grid.IsWaterSourceCell(x, y) && !c.IsStandingStructure)
-                    _gm.Harvester.HarvestWater(x, y);
-                else
+                var bal = _gm.Database.Balance;
+
+                if (c.IsStandingStructure)
+                {
+                    if (c.Hp < c.MaxHp * bal.SmartRepairThreshold)
+                    {
+                        if (_gm.Repair.TryManualRepair(x, y))
+                            return;
+                    }
+                    else
+                    {
+                        string upgradeId = null;
+                        if (c.StructureId == "mound" && c.IsCoreCastle && _gm.Build.IsBuildingUnlocked(_gm.Database.GetBuilding("tower")))
+                        {
+                            upgradeId = "tower";
+                        }
+                        else
+                        {
+                            var def = _gm.Database.GetBuilding(c.StructureId);
+                            if (def != null && def.IsStackable)
+                                upgradeId = c.StructureId;
+                        }
+
+                        if (!string.IsNullOrEmpty(upgradeId)
+                            && _gm.Build.CanPlace(upgradeId, x, y, out var cost, out _)
+                            && _gm.Wallet.CanAfford(cost.Sand, cost.Water, cost.Shells))
+                        {
+                            _gm.Build.TryBuild(upgradeId, x, y, true);
+                            return;
+                        }
+                    }
+
                     _gm.Harvester.HarvestSand(x, y);
+                    return;
+                }
+
+                if (_gm.State.IsWaterUnlocked && _gm.Grid.IsWaterSourceCell(x, y))
+                {
+                    _gm.Harvester.HarvestWater(x, y);
+                    return;
+                }
+
+                _gm.Harvester.HarvestSand(x, y);
+                int count = _gm.Harvester.RecordDigAndCheckTrench(x, y, bal.DigsPerTrenchLevel);
+                if (count >= bal.DigsPerTrenchLevel && _gm.Build.CanPlace("trench", x, y, out _, out _))
+                {
+                    _gm.Harvester.ClearDigCount(idx);
+                    _gm.Build.TryBuild("trench", x, y, false);
+                }
                 return;
             }
             if (tool == "water")

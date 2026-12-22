@@ -13,6 +13,7 @@ namespace BeforeTheTide.Economy
         private readonly RunState _runState;
         private readonly Wallet _wallet;
         private readonly BeachGrid _grid;
+        private readonly int[] _digCounts;
 
         public event Action<int, ResourceKind, double> OnHarvested;
 
@@ -23,6 +24,35 @@ namespace BeforeTheTide.Economy
             _runState = runState;
             _wallet = wallet;
             _grid = grid;
+            _digCounts = new int[grid.CellCount];
+        }
+
+        public void ResetDigCounts()
+        {
+            Array.Clear(_digCounts, 0, _digCounts.Length);
+        }
+
+        public void ClearDigCount(int idx)
+        {
+            if (idx >= 0 && idx < _digCounts.Length)
+                _digCounts[idx] = 0;
+        }
+
+        public int GetDigCount(int idx)
+        {
+            return (idx >= 0 && idx < _digCounts.Length) ? _digCounts[idx] : 0;
+        }
+
+        public int RecordDigAndCheckTrench(int x, int y, int digsRequired)
+        {
+            if (digsRequired <= 0) return 0;
+            if (!_grid.InBounds(x, y) || !_grid.IsActiveCell(x, y)) return 0;
+            int idx = _grid.Index(x, y);
+            ref Cell c = ref _grid.Cells[idx];
+            if (c.IsStandingStructure || c.StructureId == "drain" || c.StructureId == "shell_decor" || _grid.IsWaterSourceCell(x, y))
+                return 0;
+            _digCounts[idx]++;
+            return _digCounts[idx];
         }
 
         public double GetSandPower()

@@ -76,7 +76,8 @@ namespace BeforeTheTide.Grid
                         ShellDropAmount = 0,
                         IsCoreCastle = false,
                         PreviewFlooded = false,
-                        PreviewEdge = false
+                        PreviewEdge = false,
+                        PreviewWeakSpot = false
                     };
                 }
             }
@@ -151,10 +152,11 @@ namespace BeforeTheTide.Grid
         {
             for (int i = 0; i < CellCount; i++)
             {
-                if (Cells[i].PreviewFlooded || Cells[i].PreviewEdge)
+                if (Cells[i].PreviewFlooded || Cells[i].PreviewEdge || Cells[i].PreviewWeakSpot)
                 {
                     Cells[i].PreviewFlooded = false;
                     Cells[i].PreviewEdge = false;
+                    Cells[i].PreviewWeakSpot = false;
                     IsTerrainDirty = true;
                 }
             }

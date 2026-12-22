@@ -29,6 +29,7 @@ namespace BeforeTheTide.Core
             _lastStartedTier = beachTier;
 
             _gm.Grid.ResetGrid(beachTier);
+            _gm.Harvester.ResetDigCounts();
             _gm.WaveDirector.ResetState();
             _gm.Shells.ClearAll();
 
@@ -79,7 +80,8 @@ namespace BeforeTheTide.Core
         {
             if (!_gm.State.IsWaterUnlocked) return 0.0;
             int earlyLv = _gm.State.GetUpgradeLevel("early_start");
-            return earlyLv > 0 ? 10.0 * Math.Pow(1.85, earlyLv) : 4.0;
+            return _gm.Database.Balance.BaseStartWater
+                + (earlyLv > 0 ? 10.0 * Math.Pow(1.85, earlyLv) : 0.0);
         }
 
         public void UnlockAllForTest()
@@ -120,7 +122,7 @@ namespace BeforeTheTide.Core
         private string ResolveStartTip(bool expandedNow)
         {
             if (_gm.State.CurrentStage == 1 && !_gm.State.HasCompletedFirstRun)
-                return "해변을 클릭해 모래를 모아 보세요!";
+                return "모래를 퍼고, 바다 앞에 성벽을 쭉 그어 보세요!";
             if (expandedNow)
                 return $"새 해변 개방! {_gm.State.GetBeachTierLabel()}에 도착했어요!";
             if (_gm.State.CurrentStage % 10 == 0)

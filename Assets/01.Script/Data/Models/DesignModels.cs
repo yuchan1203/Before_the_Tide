@@ -177,8 +177,19 @@ namespace BeforeTheTide.Data
         public float BaseRunDurationSec = 180f;
         public float LongEbbBonusSecPerLv = 2.5f;
         public float GreatTideDurationSec = 600f;
-        public double BaseStartSand = 0.0;
-        public double BaseStartWater = 0.0;
+        public double BaseStartSand = 20.0;
+        public double BaseStartWater = 6.0;
+        public int DigsPerTrenchLevel = 4;
+        public float SmartRepairThreshold = 0.98f;
+
+        // Starter kit: upgrades granted at level >= 1 on every new/loaded save.
+        // Parents must be included so the skill tree never shows an owned node under an unowned parent.
+        public string[] StarterUpgradeIds = new[]
+        {
+            "core_seed", "unlock_water_wall",
+            "strong_hands", "unlock_hold_dig", "unlock_drag_build",
+            "core_shield", "unlock_trench"
+        };
         public float CoreCastleBaseHp = 32f;
         public float FeverChargeMax = 100f;
         public float FeverDurationSec = 10f;

@@ -22,8 +22,18 @@ MonoBehaviour:
     BaseRunDurationSec: 180
     LongEbbBonusSecPerLv: 2.5
     GreatTideDurationSec: 600
-    BaseStartSand: 0
-    BaseStartWater: 0
+    BaseStartSand: 20
+    BaseStartWater: 6
+    DigsPerTrenchLevel: 4
+    SmartRepairThreshold: 0.98
+    StarterUpgradeIds:
+    - core_seed
+    - unlock_water_wall
+    - strong_hands
+    - unlock_hold_dig
+    - unlock_drag_build
+    - core_shield
+    - unlock_trench
     CoreCastleBaseHp: 32
     FeverChargeMax: 100
     FeverDurationSec: 10

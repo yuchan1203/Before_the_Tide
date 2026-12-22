@@ -248,6 +248,131 @@ namespace BeforeTheTide.Tests
         }
 
         [Test]
+        public void StarterKitUnlocksCoreActions()
+        {
+            var balance = new BalanceData();
+            var state = new BeforeTheTide.Core.GameState();
+            int notifyCount = 0;
+            state.OnChanged += () => notifyCount++;
+
+            state.EnsureStarterUpgrades(balance.StarterUpgradeIds);
+
+            Assert.AreEqual(1, notifyCount);
+            Assert.IsTrue(state.IsWaterUnlocked);
+            Assert.IsTrue(state.CanUseHoldDig);
+            Assert.IsTrue(state.CanUseDragBuild);
+            Assert.AreEqual(1, state.GetUpgradeLevel("unlock_trench"));
+
+            Assert.IsFalse(state.CanUseSweepPickup);
+            Assert.IsFalse(state.IsRapidTampUnlocked);
+            Assert.IsFalse(state.AreHelpersUnlocked);
+
+            state.EnsureStarterUpgrades(balance.StarterUpgradeIds);
+            Assert.AreEqual(1, notifyCount);
+            Assert.AreEqual(1, state.GetUpgradeLevel("unlock_trench"));
+            Assert.AreEqual(1, state.GetUpgradeLevel("strong_hands"));
+        }
+
+        [Test]
+        public void TrenchCanBeFilledByStandingStructure()
+        {
+            var buildings = new System.Collections.Generic.List<BuildingData>
+            {
+                new BuildingData
+                {
+                    Id = "trench",
+                    DisplayName = "도랑",
+                    HeightPerLevelCm = -20f,
+                    BaseMaxLevel = 2,
+                    DigSandReward = 8.0,
+                    UnlockUpgradeId = "unlock_trench"
+                },
+                new BuildingData
+                {
+                    Id = "wall",
+                    DisplayName = "성벽",
+                    HeightPerLevelCm = 20f,
+                    BaseSandCost = 5.0,
+                    BaseWaterCost = 2.0,
+                    HpPerLevel = 25f,
+                    BaseMaxLevel = 1,
+                    UnlockUpgradeId = "unlock_water_wall"
+                }
+            };
+            var db = new GameDesignDatabase(_balance, buildings, null, null, null, null, null);
+            var state = new BeforeTheTide.Core.GameState();
+            state.EnsureStarterUpgrades(_balance.StarterUpgradeIds);
+            var run = new BeforeTheTide.Core.RunState();
+            var wallet = new BeforeTheTide.Economy.Wallet();
+            wallet.ResetForRun(50.0, 50.0, 0.0);
+            var build = new BeforeTheTide.Build.BuildSystem(db, state, run, _grid, wallet, null);
+
+            int x = _balance.CoreCastleX;
+            int y = 3;
+            int idx = _grid.Index(x, y);
+            _grid.Cells[idx].StructureId = "trench";
+            _grid.Cells[idx].StructureLevel = 1;
+            _grid.Cells[idx].StructureHeightCm = -20f;
+            _grid.Cells[idx].WaterDepthCm = 5f;
+            _grid.Cells[idx].DisplayWaterDepthCm = 5f;
+
+            Assert.IsTrue(build.CanPlace("wall", x, y, out _, out _));
+            Assert.IsTrue(build.TryBuild("wall", x, y, false));
+            Assert.AreEqual("wall", _grid.Cells[idx].StructureId);
+            Assert.AreEqual(0f, _grid.Cells[idx].WaterDepthCm, 0.001f);
+            Assert.AreEqual(0f, _grid.Cells[idx].DisplayWaterDepthCm, 0.001f);
+        }
+
+        [Test]
+        public void RepeatedDiggingTurnsCellIntoTrench()
+        {
+            var db = new GameDesignDatabase(_balance, null, null, null, null, null, null);
+            var state = new BeforeTheTide.Core.GameState();
+            var run = new BeforeTheTide.Core.RunState();
+            var wallet = new BeforeTheTide.Economy.Wallet();
+            var harvester = new BeforeTheTide.Economy.ClickHarvester(db, state, run, wallet, _grid);
+
+            int x = _balance.CoreCastleX;
+            int y = 3;
+            Assert.Less(harvester.RecordDigAndCheckTrench(x, y, 4), 4);
+            Assert.Less(harvester.RecordDigAndCheckTrench(x, y, 4), 4);
+            Assert.Less(harvester.RecordDigAndCheckTrench(x, y, 4), 4);
+            Assert.AreEqual(4, harvester.RecordDigAndCheckTrench(x, y, 4));
+
+            // Shoreline water source cell (y == 0) never counts toward trench
+            Assert.AreEqual(0, harvester.RecordDigAndCheckTrench(x, 0, 4));
+
+            // Standing structure cell never counts toward trench
+            int structIdx = _grid.Index(x, 4);
+            _grid.Cells[structIdx].StructureId = "wall";
+            _grid.Cells[structIdx].StructureLevel = 1;
+            _grid.Cells[structIdx].StructureHeightCm = 20f;
+            Assert.AreEqual(0, harvester.RecordDigAndCheckTrench(x, 4, 4));
+        }
+
+        [Test]
+        public void WeakSpotPicksLowestOvertoppedStructure()
+        {
+            for (int y = 0; y <= _grid.ActiveMaxY; y++)
+                for (int x = _grid.ActiveMinX; x <= _grid.ActiveMaxX; x++)
+                    _grid.Cells[_grid.Index(x, y)].BaseGroundCm = 0f;
+
+            int lowIdx = _grid.Index(_grid.ActiveMinX, 1);
+            _grid.Cells[lowIdx].StructureId = "mound";
+            _grid.Cells[lowIdx].StructureLevel = 1;
+            _grid.Cells[lowIdx].StructureHeightCm = 15f;
+
+            int highIdx = _grid.Index(_grid.ActiveMinX + 1, 1);
+            _grid.Cells[highIdx].StructureId = "seawall";
+            _grid.Cells[highIdx].StructureLevel = 1;
+            _grid.Cells[highIdx].StructureHeightCm = 30f;
+
+            _solver.Solve(_grid, 0f, 25f, 5000f, true);
+
+            Assert.AreEqual(lowIdx, WaveDirector.FindWeakSpotCell(_grid, _solver));
+        }
+
+        [Test]
         public void CoreCastleCollapseFiresDefeatEventAndRepeatsStage()
         {
             var db = new GameDesignDatabase(_balance, null, null, null, null, null, null);

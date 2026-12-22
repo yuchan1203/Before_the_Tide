@@ -22,6 +22,11 @@ namespace BeforeTheTide.Water
         public float PreviewProgress01 { get; private set; }
         public float SurgeProgress01 { get; private set; }
         public int MaxFloodedRow { get; private set; }
+        public int PreviewWeakSpotIndex { get; private set; } = -1;
+        public float LastFrontDefenseCm { get; private set; }
+        public bool LastWaveStoppedByVolume { get; private set; }
+        public bool LastWaveStoppedByHeight { get; private set; }
+        public int LastOvertoppedCount { get; private set; }
         public bool IsFlattening => _flattening;
 
         public event Action<WaveSpec, bool> OnWaveImpactCompleted; // spec, isFinalWave
@@ -41,6 +46,11 @@ namespace BeforeTheTide.Water
         private int _revealedCount;
         private bool _flattening;
         private float _flattenTimer;
+        private bool _previewDirty;
+        private float _previewRefreshTimer;
+
+        private static readonly int[] AdjX = { 1, -1, 0, 0 };
+        private static readonly int[] AdjY = { 0, 0, 1, -1 };
 
         public void Initialize(
             GameDesignDatabase db,
@@ -58,6 +68,7 @@ namespace BeforeTheTide.Water
             _drainage = new WaterDrainageSystem(db, grid, clock, state);
 
             _clock.OnWavePreviewStart += BeginWavePreview;
+            _grid.OnCellChanged += HandleGridChanged;
         }
 
         public void SetActiveSkills(ActiveSkillSystem skills)
@@ -71,6 +82,16 @@ namespace BeforeTheTide.Water
             {
                 _clock.OnWavePreviewStart -= BeginWavePreview;
             }
+            if (_grid != null)
+            {
+                _grid.OnCellChanged -= HandleGridChanged;
+            }
+        }
+
+        private void HandleGridChanged(int idx)
+        {
+            if (Phase == WavePhase.Preview)
+                _previewDirty = true;
         }
 
         public void ResetState()
@@ -80,6 +101,13 @@ namespace BeforeTheTide.Water
             PreviewProgress01 = 0f;
             SurgeProgress01 = 0f;
             MaxFloodedRow = 0;
+            PreviewWeakSpotIndex = -1;
+            LastFrontDefenseCm = 0f;
+            LastWaveStoppedByVolume = false;
+            LastWaveStoppedByHeight = false;
+            LastOvertoppedCount = 0;
+            _previewDirty = false;
+            _previewRefreshTimer = 0f;
             _revealedCount = 0;
             _flattening = false;
             _flattenTimer = 0f;
@@ -93,6 +121,9 @@ namespace BeforeTheTide.Water
             _flattenTimer = 0f;
             PreviewProgress01 = 0f;
             SurgeProgress01 = 0f;
+            PreviewWeakSpotIndex = -1;
+            _previewDirty = false;
+            _previewRefreshTimer = 0f;
             _grid?.ClearWavePreview();
         }
 
@@ -128,8 +159,33 @@ namespace BeforeTheTide.Water
             _phaseTimer = _db.Balance.WavePreviewSec;
             PreviewProgress01 = 0f;
             SurgeProgress01 = 0f;
+            _previewDirty = false;
+            _previewRefreshTimer = 0.15f;
 
             SolveAndApplyPreview(spec);
+        }
+
+        public static int FindWeakSpotCell(BeachGrid grid, FloodSolver solver)
+        {
+            if (grid == null || solver == null) return -1;
+            int bestIdx = -1;
+            float bestEff = float.MaxValue;
+            int bestY = int.MaxValue;
+            for (int i = 0; i < solver.FloodedCount; i++)
+            {
+                int idx = solver.FloodedOrder[i];
+                ref Cell c = ref grid.Cells[idx];
+                if (!c.IsStandingStructure) continue;
+                float eff = c.EffectiveHeightCm;
+                if (solver.FinalLevelCm <= eff) continue;
+                if (eff < bestEff - 0.001f || (Mathf.Abs(eff - bestEff) <= 0.001f && c.Y < bestY))
+                {
+                    bestEff = eff;
+                    bestY = c.Y;
+                    bestIdx = idx;
+                }
+            }
+            return bestIdx;
         }
 
         private void SolveAndApplyPreview(WaveSpec spec)
@@ -139,19 +195,18 @@ namespace BeforeTheTide.Water
 
             MaxFloodedRow = _grid.ActiveMinY;
             _grid.ClearWavePreview();
-            int readSeaLv = _state.GetUpgradeLevel("read_sea");
             for (int i = 0; i < Solver.FloodedCount; i++)
             {
                 int idx = Solver.FloodedOrder[i];
                 int y = _grid.Cells[idx].Y;
                 if (y > MaxFloodedRow) MaxFloodedRow = y;
-                if (readSeaLv >= 1 || y <= _grid.ActiveMinY + 1)
-                {
-                    _grid.Cells[idx].PreviewFlooded = true;
-                    if (Solver.IsEdge[idx])
-                        _grid.Cells[idx].PreviewEdge = true;
-                }
+                _grid.Cells[idx].PreviewFlooded = true;
+                if (Solver.IsEdge[idx])
+                    _grid.Cells[idx].PreviewEdge = true;
             }
+            PreviewWeakSpotIndex = FindWeakSpotCell(_grid, Solver);
+            if (PreviewWeakSpotIndex >= 0)
+                _grid.Cells[PreviewWeakSpotIndex].PreviewWeakSpot = true;
             _grid.IsTerrainDirty = true;
         }
 
@@ -184,10 +239,20 @@ namespace BeforeTheTide.Water
 
             if (Phase == WavePhase.Preview)
             {
+                _previewRefreshTimer -= dt;
+                if (_previewDirty && _previewRefreshTimer <= 0f)
+                {
+                    _previewDirty = false;
+                    _previewRefreshTimer = 0.15f;
+                    SolveAndApplyPreview(CurrentWave);
+                }
+
                 _phaseTimer -= dt;
                 PreviewProgress01 = Mathf.Clamp01(1f - _phaseTimer / Mathf.Max(0.1f, _db.Balance.WavePreviewSec));
                 if (_phaseTimer <= 0f)
                 {
+                    _previewDirty = false;
+                    PreviewWeakSpotIndex = -1;
                     _grid.ClearWavePreview();
                     Phase = WavePhase.Surge;
                     _phaseTimer = 0f;
@@ -241,6 +306,7 @@ namespace BeforeTheTide.Water
             }
             _grid.IsTerrainDirty = true;
 
+            RecordWaveImpactSummary();
             _damage.ApplyWaveImpact(Solver);
             _activeSkills?.ClearWaveBreakerAfterImpact();
 
@@ -252,6 +318,46 @@ namespace BeforeTheTide.Water
                 _flattening = true;
                 _flattenTimer = 2.2f;
             }
+        }
+
+        private void RecordWaveImpactSummary()
+        {
+            LastWaveStoppedByVolume = Solver.StoppedByVolume;
+            LastWaveStoppedByHeight = Solver.StoppedByHeight;
+            LastOvertoppedCount = 0;
+
+            float minDefense = float.MaxValue;
+            for (int i = 0; i < Solver.FloodedCount; i++)
+            {
+                int idx = Solver.FloodedOrder[i];
+                ref Cell c = ref _grid.Cells[idx];
+                if (c.IsStandingStructure)
+                {
+                    float eff = c.EffectiveHeightCm;
+                    if (Solver.FinalLevelCm > eff)
+                        LastOvertoppedCount++;
+                    if (eff < minDefense)
+                        minDefense = eff;
+                }
+                if (Solver.IsEdge[idx])
+                {
+                    for (int d = 0; d < 4; d++)
+                    {
+                        int nx = c.X + AdjX[d];
+                        int ny = c.Y + AdjY[d];
+                        if (!_grid.InBounds(nx, ny)) continue;
+                        int nIdx = _grid.Index(nx, ny);
+                        if (Solver.IsFlooded[nIdx]) continue;
+                        ref Cell nc = ref _grid.Cells[nIdx];
+                        if (!nc.IsStandingStructure) continue;
+                        float eff = nc.EffectiveHeightCm;
+                        if (eff < minDefense)
+                            minDefense = eff;
+                    }
+                }
+            }
+
+            LastFrontDefenseCm = minDefense < float.MaxValue ? minDefense : 0f;
         }
     }
 }

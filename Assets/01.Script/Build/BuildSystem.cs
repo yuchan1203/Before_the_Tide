@@ -134,7 +134,7 @@ namespace BeforeTheTide.Build
 
             // Stackable standing structures (tower, seawall)
             int maxLv = GetMaxLevel(def);
-            if (cell.HasStructure)
+            if (cell.HasStructure && cell.StructureId != "trench")
             {
                 if (def.IsStackable && cell.StructureId == def.Id)
                 {
@@ -206,7 +206,13 @@ namespace BeforeTheTide.Build
 
             if (!_wallet.TrySpend(cost.Sand, cost.Water, cost.Shells)) return false;
 
-            bool isNewStructure = !cell.HasStructure || (def.Id == "tower" && cell.StructureId == "mound" && cell.IsCoreCastle);
+            bool wasTrench = cell.StructureId == "trench";
+            bool isNewStructure = !cell.HasStructure || wasTrench || (def.Id == "tower" && cell.StructureId == "mound" && cell.IsCoreCastle);
+            if (wasTrench)
+            {
+                cell.WaterDepthCm = 0f;
+                cell.DisplayWaterDepthCm = 0f;
+            }
             cell.StructureId = def.Id;
             cell.StructureLevel = cost.TargetLevel;
             cell.HasRuins = false;

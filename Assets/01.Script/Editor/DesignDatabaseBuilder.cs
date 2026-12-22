@@ -141,7 +141,7 @@ namespace BeforeTheTide.Editor
                 MakeNode("sweep_radius", UpgradeBranch.Explore, "넓은 손길", "쓸어담기 반경 +1칸", 14, 2.0f, null, 2, 1, "unlock_sweep", 0, 0, UpgradeEffectType.SweepRadius, 1f, false, -195f, -315f, "[강화]"),
                 MakeNode("unlock_fever", UpgradeBranch.Explore, "피버 타임", "10초 동안 모든 생산 x2", 16, 1f, null, 1, 1, "unlock_shells", 0, 0, UpgradeEffectType.UnlockAction, 1f, true, 0f, -305f, "[행동]"),
                 MakeNode("skill_wave_breaker", UpgradeBranch.Explore, "파도 가르개 [X]", "현재/다음 파도 위력 40% 약화", 20, 1f, null, 1, 1, "shell_eye", 0, 0, UpgradeEffectType.UnlockActiveSkill, 1f, true, 195f, -315f, "[스킬]"),
-                MakeNode("read_sea", UpgradeBranch.Explore, "바다 읽기", "Lv1 예고선 / Lv2 위험 등급", 10, 1f, new[] { 10, 26 }, 2, 1, "unlock_fever", 0, 0, UpgradeEffectType.ReadSea, 1f, true, -168f, -418f, "[행동]"),
+                MakeNode("read_sea", UpgradeBranch.Explore, "바다 읽기", "파도 세기 등급 표시", 12, 1f, new[] { 12 }, 1, 1, "unlock_fever", 0, 0, UpgradeEffectType.ReadSea, 1f, true, -168f, -418f, "[행동]"),
                 MakeNode("unlock_call_wave", UpgradeBranch.Explore, "조기 파도 호출", "[지금 오기] 보너스 +50%", 14, 1f, null, 1, 1, "unlock_fever", 0, 0, UpgradeEffectType.UnlockAction, 1f, true, 0f, -418f, "[행동]"),
                 MakeNode("sea_glass_lens", UpgradeBranch.Explore, "바다유리 돋보기", "정산 바다유리 +12%", 12, 1.95f, null, 5, 1, "shell_eye", 0, 0, UpgradeEffectType.SeaGlassLens, 0.12f, false, 168f, -418f, "[강화]"),
                 MakeNode("lucky_bottle", UpgradeBranch.Explore, "행운의 유리병", "표류병 확률과 보상 증가", 16, 1.9f, null, 5, 1, "unlock_call_wave", 0, 0, UpgradeEffectType.LuckyBottle, 1f, false, 0f, -514f, "[강화]")
@@ -262,7 +262,10 @@ namespace BeforeTheTide.Editor
                 if (File.Exists(path))
                     AssetDatabase.DeleteAsset(path);
                 asset = ScriptableObject.CreateInstance<T>();
+                init?.Invoke(asset);
                 AssetDatabase.CreateAsset(asset, path);
+                EditorUtility.SetDirty(asset);
+                return asset;
             }
             init?.Invoke(asset);
             EditorUtility.SetDirty(asset);

@@ -26,6 +26,7 @@ namespace BeforeTheTide.Grid
         public bool IsCoreCastle;
         public bool PreviewFlooded;
         public bool PreviewEdge;
+        public bool PreviewWeakSpot;
 
         public bool HasStructure => !string.IsNullOrEmpty(StructureId);
         public bool IsTrenchOrDrain => HasStructure && StructureHeightCm < 0f;

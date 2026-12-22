@@ -51,6 +51,23 @@ namespace BeforeTheTide.Core
             NotifyChanged();
         }
 
+        public void EnsureStarterUpgrades(string[] ids)
+        {
+            if (ids == null) return;
+            bool changed = false;
+            for (int i = 0; i < ids.Length; i++)
+            {
+                string id = ids[i];
+                if (string.IsNullOrEmpty(id)) continue;
+                if (!_upgradeLevels.TryGetValue(id, out int lv) || lv <= 0)
+                {
+                    _upgradeLevels[id] = 1;
+                    changed = true;
+                }
+            }
+            if (changed) NotifyChanged();
+        }
+
         public int GetBeachTier()
         {
             return Mathf.Clamp((Mathf.Max(1, CurrentStage) - 1) / 10, 0, 4);

@@ -17,6 +17,7 @@ namespace BeforeTheTide.Grid
         [SerializeField] private Color _boundaryTint = new Color(0.93f, 0.80f, 0.54f, 1f);
         [SerializeField] private Color _previewFoamColor = new Color(1f, 1f, 1f, 1f);
         [SerializeField] private Color _previewBandColor = new Color(0.84f, 0.96f, 0.98f, 1f);
+        [SerializeField] private Color _previewWeakSpotColor = new Color(0.91f, 0.28f, 0.23f, 1f);
 
         private BeachGrid _grid;
         private Mesh _mesh;
@@ -212,8 +213,12 @@ namespace BeforeTheTide.Grid
                 c = Color.Lerp(c, _boundaryTint, 0.22f);
             }
 
-            // Wave preview white stripe (accessible without color-only distinction)
-            if (cell.PreviewEdge)
+            // Wave preview weak spot & white stripe (accessible without color-only distinction)
+            if (cell.PreviewWeakSpot)
+            {
+                c = Color.Lerp(c, _previewWeakSpotColor, 0.90f);
+            }
+            else if (cell.PreviewEdge)
             {
                 c = Color.Lerp(c, _previewFoamColor, 0.85f);
             }

@@ -16,11 +16,11 @@ MonoBehaviour:
     Id: read_sea
     Branch: 4
     DisplayName: "\uBC14\uB2E4 \uC77D\uAE30"
-    Description: "Lv1 \uC608\uACE0\uC120 / Lv2 \uC704\uD5D8 \uB4F1\uAE09"
-    BaseCost: 10
+    Description: "\uD30C\uB3C4 \uC138\uAE30 \uB4F1\uAE09 \uD45C\uC2DC"
+    BaseCost: 12
     CostGrowth: 1
-    FixedCosts: 0a0000001a000000
-    MaxLevel: 2
+    FixedCosts: 0c000000
+    MaxLevel: 1
     MinTide: 1
     RequiresUpgradeId: unlock_fever
     RequiresBeachLevel: 0

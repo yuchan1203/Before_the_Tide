@@ -142,6 +142,7 @@ namespace BeforeTheTide.Core
 
         private void HandleBuilt(int idx, string id, int lv)
         {
+            _gm.Harvester?.ClearDigCount(idx);
             var def = _gm.Database.GetBuilding(id);
             Vector3 wp = _gm.Grid.CellToWorldTop(idx % _gm.Grid.Width, idx / _gm.Grid.Width);
             if (_gm.State.IsFeverUnlocked)
@@ -266,16 +267,40 @@ namespace BeforeTheTide.Core
                 _gm.AppealSystem.MarkDirty();
             }
 
+            var wd = _gm.WaveDirector;
+            int h = Mathf.RoundToInt(spec.HeightCm);
+            int collapsed = StructuresCollapsedThisWave;
+            string msg;
+            if (collapsed == 0)
+            {
+                if (wd.LastWaveStoppedByHeight)
+                    msg = $"파도 {h}cm 방어! 벽 높이로 막았어요";
+                else if (wd.LastWaveStoppedByVolume)
+                    msg = $"파도 {h}cm 방어! 도랑이 물을 받았어요";
+                else
+                    msg = $"파도 {h}cm 방어 성공!";
+            }
+            else if (wd.LastOvertoppedCount > 0 && wd.LastFrontDefenseCm > 0f)
+            {
+                int defH = Mathf.RoundToInt(wd.LastFrontDefenseCm);
+                msg = $"파도 {h}cm > 방어 {defH}cm | 넘쳐서 {collapsed}개 붕괴";
+            }
+            else
+            {
+                msg = $"파도 {h}cm 침식 | {collapsed}개 붕괴 (수리 필요)";
+            }
+
             if (_gm.State.AreShellsUnlocked)
             {
                 float bonusMult = spec.IsEarlyCalled ? (1f + _gm.Database.Balance.EarlyWaveShellBonus) : 1f;
-                int dropped = _gm.Shells.SpawnFromWave(_gm.WaveDirector.Solver, spec.Volume, bonusMult);
+                int dropped = _gm.Shells.SpawnFromWave(wd.Solver, spec.Volume, bonusMult);
                 if (dropped > 0 && !isFinal)
                 {
-                    string earlyTag = spec.IsEarlyCalled ? " (조기 +50%)" : "";
-                    _emitTip?.Invoke($"조개 {dropped}개 도착{earlyTag}!");
+                    string earlyTag = spec.IsEarlyCalled ? " 조기+50%" : "";
+                    msg = $"{msg} | 조개 {dropped}개{earlyTag}";
                 }
             }
+            _emitTip?.Invoke(msg);
         }
     }
 }

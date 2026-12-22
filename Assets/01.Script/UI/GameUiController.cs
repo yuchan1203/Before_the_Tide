@@ -478,13 +478,16 @@ namespace BeforeTheTide.UI
             var nextWave = clock.PeekNextWaveSpec();
             int readLv = _gm.State.GetUpgradeLevel("read_sea");
             string threat = "";
-            if (readLv >= 2)
+            if (readLv >= 1)
                 threat = nextWave.IsGreatTide ? " [대조수]" : nextWave.IsHighTideWave ? " [만조!]" : nextWave.IsBigWave ? " [강함]" : " [약함]";
             else if (nextWave.IsHighTideWave || nextWave.IsGreatTide)
                 threat = " [만조]";
 
             int dispWave = Mathf.Clamp(clock.WaveCount + (_gm.WaveDirector.Phase == WavePhase.Idle && !clock.HighTideTriggered ? 1 : 0), 1, clock.TotalWaves);
-            _waveStatusText.text = $"파도 {dispWave}/{clock.TotalWaves}{threat}";
+            if (_gm.WaveDirector.Phase == WavePhase.Preview)
+                _waveStatusText.text = $"파도 {dispWave}/{clock.TotalWaves} | 예고 {Mathf.RoundToInt(_gm.WaveDirector.CurrentWave.HeightCm)}cm{threat}";
+            else
+                _waveStatusText.text = $"파도 {dispWave}/{clock.TotalWaves}{threat}";
             _waveFillImage.fillAmount = clock.NormalizedProgress;
             _waveFillImage.color = (nextWave.IsHighTideWave || nextWave.IsGreatTide || nextWave.IsBossWave)
                 ? UiBuilderHelper.BucketRed
