@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using BeforeTheTide.Core;
 using BeforeTheTide.Prestige;
 using BeforeTheTide.Services;
@@ -9,178 +10,234 @@ namespace BeforeTheTide.UI
 {
     public class GameModalsController : MonoBehaviour
     {
+        private const int MaxRows = 4;
+        private const float RowStagger = 0.16f;
+        private const float GlassCountSec = 0.7f;
+
         private GameManager _gm;
         private TMP_FontAsset _font;
 
-        private GameObject _settlementModal;
-        private TextMeshProUGUI _settlementTitleText;
-        private TextMeshProUGUI _settlementLinesText;
-        private TextMeshProUGUI _settlementGlassText;
-        private Button _settlementNextBtn;
-        private TextMeshProUGUI _settlementNextLabel;
+        private GameObject _settlement;
+        private UiMotion _settlementCard;
+        private TextMeshProUGUI _settlementTitle;
+        private readonly List<TextMeshProUGUI> _rows = new List<TextMeshProUGUI>(MaxRows);
+        private GameObject _glassRow;
+        private TextMeshProUGUI _glassText;
+        private TextMeshProUGUI _nextLabel;
+        private int _glassTarget;
+        private int _glassShown;
+        private float _glassT = -1f;
 
-        private GameObject _endingModal;
+        private GameObject _ending;
+        private UiMotion _endingCard;
 
-        private GameObject _settingsModal;
-        private TextMeshProUGUI _settingsSaveInfo;
+        private GameObject _settings;
+        private UiMotion _settingsCard;
+        private TextMeshProUGUI _settingsInfo;
 
         public void Build(Transform root, GameManager gm, TMP_FontAsset font)
         {
             _gm = gm;
             _font = font;
-
-            BuildSettlementModal(root);
-            BuildEndingModal(root);
-            BuildSettingsModal(root);
+            BuildSettlement(root);
+            BuildEnding(root);
+            BuildSettings(root);
         }
 
         public void CloseRunModals()
         {
-            _settlementModal?.SetActive(false);
-            _endingModal?.SetActive(false);
+            _settlement?.SetActive(false);
+            _ending?.SetActive(false);
         }
 
         public void OpenSettlement(SettlementSummary s)
         {
-            _settlementModal.SetActive(true);
+            _settlement.SetActive(true);
+            _settlementCard.Show();
+
+            int sec = Mathf.RoundToInt(s.SurvivedSec);
+            int n = 0;
             if (s.Victory)
             {
-                _settlementTitleText.text = $"스테이지 {s.StageNumber} 방어 성공!";
-                _settlementTitleText.color = UiBuilderHelper.GoodGreen;
-                string expand = s.MapExpanded ? $"\n<color=#E8483B>[맵 확장!] {_gm.Database.GetBeachTierName(s.NewBeachTier)} 해금!</color>" : "";
-                int sec = Mathf.RoundToInt(s.SurvivedSec);
-                _settlementLinesText.text =
-                    $"버틴 시간: {sec}초 | 막아낸 파도: {s.WavesCleared} / {s.TotalWaves}\n" +
-                    $"생존 구조물: {s.SurvivingCount}개 | 승리 보너스 x1.5{expand}";
-                _settlementNextLabel.text = s.IsGreatTideEnding ? "다시 보기" : "다음 스테이지";
+                _settlementTitle.text = $"스테이지 {s.StageNumber} 지켜 냈다!";
+                _settlementTitle.color = UiTheme.Ink;
+                SetRow(n++, $"막아 낸 파도  {s.WavesCleared}/{s.TotalWaves}");
+                SetRow(n++, $"버틴 시간  {sec}초");
+                SetRow(n++, $"남은 구조물  {s.SurvivingCount}개");
+                if (s.MapExpanded) SetRow(n++, $"해변이 넓어졌어요!  {_gm.Database.GetBeachTierName(s.NewBeachTier)}");
+                _nextLabel.text = s.IsGreatTideEnding ? "다시 보기" : "다음 스테이지";
             }
             else
             {
-                _settlementTitleText.text = "본성이 무너졌어요!";
-                _settlementTitleText.color = UiBuilderHelper.BucketRed;
-                int sec = Mathf.RoundToInt(s.SurvivedSec);
-                _settlementLinesText.text =
-                    $"스테이지 {s.StageNumber} | 버틴 시간: {sec}초 ({s.WavesCleared}/{s.TotalWaves} 파도)\n" +
-                    $"유리조개로 강화하고 스테이지 {s.StageNumber}에 다시 도전해요!";
-                _settlementNextLabel.text = $"S{s.StageNumber} 다시 도전";
+                _settlementTitle.text = "본성이 무너졌어요";
+                _settlementTitle.color = UiTheme.DangerInk;
+                SetRow(n++, $"막아 낸 파도  {s.WavesCleared}/{s.TotalWaves}");
+                SetRow(n++, $"버틴 시간  {sec}초");
+                SetRow(n++, "유리조개로 강해져서 다시 막아 봐요!");
+                _nextLabel.text = "다시 도전";
             }
-            _settlementGlassText.text = $"유리조개 +{s.SeaGlassEarned} 획득!";
-            _gm.AudioManager?.PlayGlass();
+            for (int i = n; i < MaxRows; i++) _rows[i].gameObject.SetActive(false);
+
+            float glassDelay = UiTheme.Enter + n * RowStagger;
+            UiMotion.On(_glassRow).Show(glassDelay);
+            _glassTarget = s.SeaGlassEarned;
+            _glassShown = 0;
+            _glassText.text = "+0";
+            _glassT = -(glassDelay + UiTheme.Enter) / GlassCountSec;
         }
 
-        private static string FormatGrowthDelta(int start, int end)
+        private void SetRow(int i, string text)
         {
-            int d = end - start;
-            string sign = d > 0 ? $" (+{d})" : (d < 0 ? $" ({d})" : "");
-            return $"{start} -> {end}{sign}";
+            _rows[i].text = text;
+            UiMotion.On(_rows[i]).Show(UiTheme.Enter + i * RowStagger);
+        }
+
+        private void Update()
+        {
+            if (_settlement == null || !_settlement.activeSelf || _glassShown >= _glassTarget) return;
+            _glassT += Mathf.Min(Time.unscaledDeltaTime, 0.05f) / GlassCountSec;
+            if (_glassT <= 0f) return;
+
+            float p = Mathf.Clamp01(_glassT);
+            int value = Mathf.CeilToInt(_glassTarget * (1f - (1f - p) * (1f - p)));
+            if (value == _glassShown) return;
+            _glassShown = value;
+            _glassText.text = $"+{value}";
+            if (value >= _glassTarget)
+            {
+                UiMotion.On(_glassRow).Punch(0.22f);
+                _gm.AudioManager?.PlayGlass();
+            }
         }
 
         public void OpenEnding()
         {
-            _endingModal?.SetActive(true);
+            _ending.SetActive(true);
+            _endingCard.Show();
         }
 
         public void ToggleSettings()
         {
-            if (_settingsModal == null) return;
-            bool next = !_settingsModal.activeSelf;
-            _settingsModal.SetActive(next);
-            _gm.SetPaused(next);
-            if (next) _settingsSaveInfo.text = $"{SessionContext.Auth?.Email ?? "게스트"} | {_gm.SaveStatusText}";
+            if (_settings == null) return;
+            bool open = !_settings.activeSelf;
+            _settings.SetActive(open);
+            _gm.SetPaused(open);
+            if (!open) return;
+            string who = SessionContext.Auth?.Email ?? "게스트";
+            _settingsInfo.text = string.IsNullOrEmpty(_gm.SaveStatusText) ? who : $"{who}  |  {_gm.SaveStatusText}";
+            _settingsCard.Show();
         }
 
-        private void BuildSettlementModal(Transform root)
+        private GameObject CreateModal(string name, Transform root, Vector2 size, string title, out UiMotion card, out TextMeshProUGUI titleText)
         {
-            _settlementModal = UiBuilderHelper.CreatePanel("SettlementModal", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, UiBuilderHelper.OverlayDim, false).gameObject;
-            var card = UiBuilderHelper.CreatePanel("Card", _settlementModal.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-300, -215), new Vector2(300, 215), UiBuilderHelper.CreamSolid, true);
+            var overlay = UiBuilderHelper.CreatePanel(name, root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, UiTheme.Dim, false);
+            var cardRt = UiBuilderHelper.CreatePanel("Card", overlay, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), size * -0.5f, size * 0.5f, UiTheme.Paper);
+            card = UiMotion.On(cardRt);
+            titleText = UiBuilderHelper.CreateText("Title", cardRt, title, _font, UiTheme.Title, UiTheme.Ink);
+            UiBuilderHelper.SetRect(titleText.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -52), new Vector2(-32, 56));
+            return overlay.gameObject;
+        }
 
-            _settlementTitleText = UiBuilderHelper.CreateText("Title", card, "정산", _font, 32f, UiBuilderHelper.NavyInk);
-            UiBuilderHelper.SetRect(_settlementTitleText.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -34), new Vector2(0, 48));
+        private Button AddButton(Transform card, string name, string label, Vector2 anchor, Vector2 pos, Vector2 size, Color face, Color ink, UnityEngine.Events.UnityAction onClick)
+        {
+            var btn = UiBuilderHelper.CreateButton(name, card, label, _font, UiTheme.Body, face, ink, onClick);
+            UiBuilderHelper.SetRect(btn.GetComponent<RectTransform>(), anchor, anchor, pos, size);
+            return btn;
+        }
 
-            _settlementLinesText = UiBuilderHelper.CreateText("Lines", card, "", _font, 19f, UiBuilderHelper.NavyInk, TextAlignmentOptions.Center);
-            UiBuilderHelper.SetRect(_settlementLinesText.rectTransform, new Vector2(0, 0.30f), new Vector2(1, 0.78f), new Vector2(0, 0), new Vector2(-48, 0));
+        private void BuildSettlement(Transform root)
+        {
+            _settlement = CreateModal("SettlementModal", root, new Vector2(560, 456), "", out _settlementCard, out _settlementTitle);
+            var card = _settlementCard.transform;
 
-            _settlementGlassText = UiBuilderHelper.CreateText("GlassGain", card, "", _font, 28f, UiBuilderHelper.DeepOcean);
-            UiBuilderHelper.SetRect(_settlementGlassText.rectTransform, new Vector2(0, 0.19f), new Vector2(1, 0.33f), Vector2.zero, Vector2.zero);
-
-            var treeBtn = UiBuilderHelper.CreateButton("OpenTreeBtn", card, "스킬 트리로", _font, 21f, UiBuilderHelper.ShovelYellow, UiBuilderHelper.NavyInk, () =>
+            for (int i = 0; i < MaxRows; i++)
             {
-                _settlementModal.SetActive(false);
+                var row = UiBuilderHelper.CreateText("Row" + i, card, "", _font, UiTheme.Body, UiTheme.Ink);
+                UiBuilderHelper.SetRect(row.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -112 - i * 36), new Vector2(-48, 32));
+                _rows.Add(row);
+            }
+
+            _glassRow = new GameObject("GlassRow", typeof(RectTransform));
+            _glassRow.transform.SetParent(card, false);
+            UiBuilderHelper.SetRect((RectTransform)_glassRow.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 140), new Vector2(280, 64));
+            UiBuilderHelper.CreateIcon("glass", _glassRow.transform, 52f, new Vector2(0.5f, 0.5f), new Vector2(-48f, 0f));
+            _glassText = UiBuilderHelper.CreateText("Glass", _glassRow.transform, "+0", _font, UiTheme.Title, UiTheme.Sea, TextAlignmentOptions.MidlineLeft);
+            _glassText.rectTransform.offsetMin = new Vector2(128f, 0f);
+            _glassText.textWrappingMode = TextWrappingModes.NoWrap;
+
+            // Spending glass is the loop, so the tree is the one primary button
+            AddButton(card, "OpenTreeBtn", "강화하러 가기", new Vector2(0.5f, 0), new Vector2(122, 56), new Vector2(228, 60), UiTheme.Primary, UiTheme.Ink, () =>
+            {
+                _settlement.SetActive(false);
                 _gm.ReturnToSkillTree();
             });
-            UiBuilderHelper.SetRect(treeBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-115, 42), new Vector2(210, 52));
-
-            _settlementNextBtn = UiBuilderHelper.CreateButton("NextStageBtn", card, "다음 스테이지", _font, 21f, UiBuilderHelper.BucketRed, Color.white, () =>
+            var next = AddButton(card, "NextStageBtn", "다음 스테이지", new Vector2(0.5f, 0), new Vector2(-122, 56), new Vector2(228, 60), UiTheme.PaperShade, UiTheme.Ink, () =>
             {
-                _settlementModal.SetActive(false);
+                _settlement.SetActive(false);
                 _gm.StartNextTideFromShop();
             });
-            _settlementNextLabel = _settlementNextBtn.GetComponentInChildren<TextMeshProUGUI>();
-            UiBuilderHelper.SetRect(_settlementNextBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(115, 42), new Vector2(210, 52));
-
-            _settlementModal.SetActive(false);
+            _nextLabel = next.GetComponentInChildren<TextMeshProUGUI>();
+            _settlement.SetActive(false);
         }
 
-        private void BuildEndingModal(Transform root)
+        private void BuildEnding(Transform root)
         {
-            _endingModal = UiBuilderHelper.CreatePanel("EndingModal", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.06f, 0.08f, 0.18f, 0.72f), false).gameObject;
-            var card = UiBuilderHelper.CreatePanel("Card", _endingModal.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-330, -185), new Vector2(330, 185), UiBuilderHelper.CreamSolid, true);
+            _ending = CreateModal("EndingModal", root, new Vector2(640, 384), "대조수를 막아 냈다!", out _endingCard, out _);
+            var card = _endingCard.transform;
 
-            var title = UiBuilderHelper.CreateText("EndTitle", card, "최후의 대조수 방어 성공!", _font, 36f, UiBuilderHelper.BucketRed);
-            UiBuilderHelper.SetRect(title.rectTransform, new Vector2(0, 0.65f), new Vector2(1, 0.96f), Vector2.zero, Vector2.zero);
+            var body = UiBuilderHelper.CreateText("Body", card, "작은 모래 더미가 등대와 성문이 있는\n빛나는 해변 왕국이 되었어요.", _font, UiTheme.Heading, UiTheme.Ink);
+            UiBuilderHelper.SetRect(body.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 8), new Vector2(-48, 120));
 
-            var body = UiBuilderHelper.CreateText("EndBody", card, "10스테이지 대조수를 버텨냈어요!\n작은 모래 더미가 등대와 성문이 있는\n빛나는 해변 왕국이 되었어요.", _font, 21f, UiBuilderHelper.NavyInk);
-            UiBuilderHelper.SetRect(body.rectTransform, new Vector2(0, 0.25f), new Vector2(1, 0.66f), Vector2.zero, new Vector2(-40, 0));
-
-            var contBtn = UiBuilderHelper.CreateButton("ContinueBtn", card, "스킬 트리로", _font, 21f, UiBuilderHelper.DeepOcean, Color.white, () =>
+            AddButton(card, "ContinueBtn", "강화하러 가기", new Vector2(0.5f, 0), new Vector2(122, 56), new Vector2(228, 60), UiTheme.Primary, UiTheme.Ink, () =>
             {
-                _endingModal.SetActive(false);
+                _ending.SetActive(false);
                 _gm.OpenSkillTree();
             });
-            UiBuilderHelper.SetRect(contBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-115, 44), new Vector2(200, 50));
-
-            var titleBtn = UiBuilderHelper.CreateButton("TitleBtn", card, "타이틀로", _font, 21f, UiBuilderHelper.SandPanel, UiBuilderHelper.NavyInk, () => _gm.ReturnToTitle());
-            UiBuilderHelper.SetRect(titleBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(115, 44), new Vector2(160, 50));
-
-            _endingModal.SetActive(false);
+            AddButton(card, "TitleBtn", "타이틀로", new Vector2(0.5f, 0), new Vector2(-122, 56), new Vector2(228, 60), UiTheme.PaperShade, UiTheme.Ink, () => _gm.ReturnToTitle());
+            _ending.SetActive(false);
         }
 
-        private void BuildSettingsModal(Transform root)
+        private void BuildSettings(Transform root)
         {
-            _settingsModal = UiBuilderHelper.CreatePanel("SettingsModal", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, UiBuilderHelper.OverlayDim, false).gameObject;
-            var card = UiBuilderHelper.CreatePanel("Card", _settingsModal.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-245, -195), new Vector2(245, 195), UiBuilderHelper.CreamSolid, true);
+            _settings = CreateModal("SettingsModal", root, new Vector2(464, 472), "잠깐 쉬기", out _settingsCard, out _);
+            var card = _settingsCard.transform;
+            var top = new Vector2(0.5f, 1f);
+            var wide = new Vector2(368, 56);
 
-            var title = UiBuilderHelper.CreateText("Title", card, "설정", _font, 28f, UiBuilderHelper.NavyInk);
-            UiBuilderHelper.SetRect(title.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -30), new Vector2(0, 42));
+            _settingsInfo = UiBuilderHelper.CreateText("Info", card, "", _font, UiTheme.Caption, UiTheme.InkSoft);
+            UiBuilderHelper.SetRect(_settingsInfo.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -96), new Vector2(-32, 24));
 
-            _settingsSaveInfo = UiBuilderHelper.CreateText("SaveInfo", card, "", _font, 15f, UiBuilderHelper.MutedInk);
-            UiBuilderHelper.SetRect(_settingsSaveInfo.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -68), new Vector2(0, 26));
-
-            var exportBtn = UiBuilderHelper.CreateButton("ExportBtn", card, "세이브 복사 (내보내기)", _font, 18f, UiBuilderHelper.SandPanel, UiBuilderHelper.NavyInk, () =>
+            AddButton(card, "CloseBtn", "계속하기", top, new Vector2(0, -148), wide, UiTheme.Primary, UiTheme.Ink, () =>
+            {
+                _settings.SetActive(false);
+                _gm.SetPaused(false);
+            });
+            AddButton(card, "ToTitleBtn", "타이틀로", top, new Vector2(0, -212), wide, UiTheme.PaperShade, UiTheme.Ink, () => _gm.ReturnToTitle());
+            AddButton(card, "ExportBtn", "세이브 복사", top, new Vector2(0, -276), wide, UiTheme.PaperShade, UiTheme.Ink, () =>
             {
                 GUIUtility.systemCopyBuffer = SessionContext.Repository.ExportBase64(_gm.State.ToSaveData());
-                _settingsSaveInfo.text = "클립보드에 저장 문자열 복사 완료!";
+                _settingsInfo.text = "세이브를 클립보드에 복사했어요";
             });
-            UiBuilderHelper.SetRect(exportBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -118), new Vector2(320, 44));
-
-            var importBtn = UiBuilderHelper.CreateButton("ImportBtn", card, "클립보드 불러오기", _font, 18f, UiBuilderHelper.SandPanel, UiBuilderHelper.NavyInk, () =>
+            AddButton(card, "ImportBtn", "복사한 세이브 불러오기", top, new Vector2(0, -340), wide, UiTheme.PaperShade, UiTheme.Ink, () =>
             {
                 var loaded = SessionContext.Repository.ImportBase64(GUIUtility.systemCopyBuffer);
-                if (loaded != null) { _gm.State.LoadFromSaveData(loaded); _settingsModal.SetActive(false); _gm.StartRun(); }
-                else _settingsSaveInfo.text = "올바른 세이브 문자열이 아닙니다.";
+                if (loaded != null)
+                {
+                    _gm.State.LoadFromSaveData(loaded);
+                    _settings.SetActive(false);
+                    _gm.StartRun();
+                    return;
+                }
+                _settingsInfo.text = "클립보드에 올바른 세이브가 없어요";
+                UiMotion.On(_settingsInfo).Shake();
+                _gm.AudioManager?.PlayError();
             });
-            UiBuilderHelper.SetRect(importBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -170), new Vector2(320, 44));
-
-            var resetBtn = UiBuilderHelper.CreateButton("ResetBtn", card, "처음부터 다시하기", _font, 18f, UiBuilderHelper.BucketRed, Color.white, () => { _settingsModal.SetActive(false); _gm.ResetSaveCompletely(); });
-            UiBuilderHelper.SetRect(resetBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -222), new Vector2(320, 44));
-
-            var titleBtn = UiBuilderHelper.CreateButton("ToTitleBtn", card, "타이틀로", _font, 18f, UiBuilderHelper.DeepOcean, Color.white, () => _gm.ReturnToTitle());
-            UiBuilderHelper.SetRect(titleBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-88, 38), new Vector2(150, 44));
-
-            var closeBtn = UiBuilderHelper.CreateButton("CloseBtn", card, "닫기", _font, 18f, UiBuilderHelper.GoodGreen, Color.white, () => { _settingsModal.SetActive(false); _gm.SetPaused(false); });
-            UiBuilderHelper.SetRect(closeBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(88, 38), new Vector2(150, 44));
-
-            _settingsModal.SetActive(false);
+            AddButton(card, "ResetBtn", "처음부터 다시하기", top, new Vector2(0, -412), wide, UiTheme.Danger, Color.white, () =>
+            {
+                _settings.SetActive(false);
+                _gm.ResetSaveCompletely();
+            });
+            _settings.SetActive(false);
         }
     }
 }

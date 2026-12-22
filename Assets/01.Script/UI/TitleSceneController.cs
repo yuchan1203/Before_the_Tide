@@ -169,24 +169,26 @@ namespace BeforeTheTide.UI
             var canvas = UiBuilderHelper.CreateMainCanvas("TitleCanvas");
             var root = canvas.transform;
 
-            var titleBox = UiBuilderHelper.CreatePanel("TitleBox", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-360f, -195f), new Vector2(360f, -40f), UiBuilderHelper.CreamBg, true);
-            var title = UiBuilderHelper.CreateText("GameTitle", titleBox, "밀물 전에", DefaultFont, 64f, UiBuilderHelper.NavyInk);
-            UiBuilderHelper.SetRect(title.rectTransform, new Vector2(0, 0.36f), new Vector2(1, 1), Vector2.zero, Vector2.zero);
+            var title = UiBuilderHelper.CreateText("GameTitle", root, "밀물 전에", DefaultFont, 92f, UiTheme.Paper);
+            UiTheme.ApplyOutline(title);
+            UiBuilderHelper.SetRect(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -84f), new Vector2(720f, 112f));
+            UiMotion.On(title).Show(0.1f);
 
-            var sub = UiBuilderHelper.CreateText("Subtitle", titleBox, "Before the Tide - 파도가 오기 전에 모래성 왕국을 쌓아요", DefaultFont, 21f, UiBuilderHelper.MutedInk);
-            UiBuilderHelper.SetRect(sub.rectTransform, new Vector2(0, 0.06f), new Vector2(1, 0.40f), Vector2.zero, Vector2.zero);
+            var sub = UiBuilderHelper.CreateText("Subtitle", root, "파도가 오기 전에 모래성을 쌓아요", DefaultFont, UiTheme.Heading, UiTheme.Paper);
+            UiTheme.ApplyOutline(sub);
+            UiBuilderHelper.SetRect(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -156f), new Vector2(720f, 36f));
+            UiMotion.On(sub).Show(0.25f);
 
-            _startButton = UiBuilderHelper.CreateButton("StartButton", root, "클릭해서 시작", DefaultFont, 32f, UiBuilderHelper.BucketRed, Color.white, () =>
+            _startButton = UiBuilderHelper.CreateButton("StartButton", root, "시작하기", DefaultFont, UiTheme.Title, UiTheme.Primary, UiTheme.Ink, () =>
             {
                 _ = HandleStart();
-            });
-            UiBuilderHelper.SetRect(_startButton.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 96f), new Vector2(330f, 80f));
+            }, false);
+            UiBuilderHelper.SetRect(_startButton.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 88f), new Vector2(288f, 84f));
 
-            _statusText = UiBuilderHelper.CreateText("Status", root, "", DefaultFont, 18f, Color.white);
-            UiBuilderHelper.SetRect(_statusText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 44f), new Vector2(440f, 28f));
+            _statusText = UiBuilderHelper.CreateText("Status", root, "", DefaultFont, UiTheme.Body, Color.white);
+            UiTheme.ApplyOutline(_statusText);
+            UiBuilderHelper.SetRect(_statusText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(440f, 28f));
 
-            var ver = UiBuilderHelper.CreateText("Footer", root, "Unity 6 | WebGL2 / PC | Kenney + Beach Low Poly", DefaultFont, 16f, new Color(1f, 1f, 1f, 0.9f), TextAlignmentOptions.BottomRight);
-            UiBuilderHelper.SetRect(ver.rectTransform, new Vector2(0.5f, 0f), new Vector2(1f, 0.08f), new Vector2(-18f, 12f), new Vector2(-20f, 0f));
         }
 
         private async Awaitable HandleStart()
@@ -205,7 +207,6 @@ namespace BeforeTheTide.UI
         {
             SessionContext.Database = await SessionContext.DesignProvider.LoadAsync();
             SessionContext.InitialSaveData = await SessionContext.Repository.LoadAsync(SessionContext.Auth.UserId, SessionContext.Auth.AccessToken);
-            SessionContext.StatusNotice = SessionContext.DesignProvider.SourceNote;
             SceneManager.LoadScene("SkillTreeScene");
         }
 
@@ -215,8 +216,8 @@ namespace BeforeTheTide.UI
                 DioramaRoot.rotation = Quaternion.Euler(0f, Mathf.Sin(Time.time * 0.22f) * 14f, 0f);
             if (_sailBoat != null)
             {
-                float t = Mathf.Repeat(Time.time * 0.08f, 1f);
-                _sailBoat.localPosition = new Vector3(Mathf.Lerp(-6.5f, 6.5f, t), -0.15f + Mathf.Sin(Time.time * 2.2f) * 0.05f, -2.1f);
+                // Drifts beside the island; a full crossing would sail over the sand
+                _sailBoat.localPosition = new Vector3(-5.0f + Mathf.Sin(Time.time * 0.3f) * 0.45f, -0.15f + Mathf.Sin(Time.time * 2.2f) * 0.05f, -2.1f);
             }
         }
     }

@@ -12,6 +12,8 @@ namespace BeforeTheTide.UI
 {
     public class SkillTreeController : MonoBehaviour
     {
+        private const float DefaultZoom = 0.74f;
+
         private GameDesignDatabase _db;
         private GameState _state;
         private UpgradeShopSystem _shop;
@@ -25,13 +27,15 @@ namespace BeforeTheTide.UI
         private GameObject _rootGo;
         private RectTransform _rootRt;
         private RectTransform _viewportRt;
-        private RawImage _brickBgRaw;
+        private RawImage _sandBg;
         private RectTransform _contentRt;
         private SkillTreePanZoom _panZoom;
         private RectTransform _linesLayer;
         private RectTransform _nodesLayer;
 
         private TextMeshProUGUI _glassText;
+        private UiMotion _glassPill;
+        private bool _opened;
         private TextMeshProUGUI _stageText;
         private Button _prevStageBtn;
         private Button _nextStageBtn;
@@ -72,13 +76,13 @@ namespace BeforeTheTide.UI
                 Vector2.one,
                 Vector2.zero,
                 Vector2.zero,
-                new Color(0.24f, 0.34f, 0.48f, 1f),
+                UiTheme.PaperShade,
                 false);
             _rootGo = _rootRt.gameObject;
 
             BuildViewport(_rootRt);
             BuildHeader(_rootRt);
-            _tooltip = new SkillTreeTooltipView(_rootRt, _catalog, _font);
+            _tooltip = new SkillTreeTooltipView(_rootRt, _font);
 
             BuildGraphNodes();
             Open(_state != null ? _state.CurrentStage : 1);
@@ -93,28 +97,19 @@ namespace BeforeTheTide.UI
             _viewportRt.anchorMax = Vector2.one;
             _viewportRt.offsetMin = Vector2.zero;
             _viewportRt.offsetMax = Vector2.zero;
-            vpGo.GetComponent<Image>().color = new Color(0.29f, 0.40f, 0.55f, 1f);
+            vpGo.GetComponent<Image>().color = UiTheme.PaperShade;
 
-            // Infinite tiled brick background synced with pan & zoom (never clips at any zoom/pan)
-            var bgGo = new GameObject("BrickWallBg", typeof(RectTransform), typeof(RawImage));
+            // Sand tiled forever: it follows pan and zoom, so the tree lies on the beach
+            var bgGo = new GameObject("SandBg", typeof(RectTransform), typeof(RawImage));
             bgGo.transform.SetParent(vpGo.transform, false);
             var bgRt = bgGo.GetComponent<RectTransform>();
             bgRt.anchorMin = Vector2.zero;
             bgRt.anchorMax = Vector2.one;
             bgRt.offsetMin = Vector2.zero;
             bgRt.offsetMax = Vector2.zero;
-            _brickBgRaw = bgGo.GetComponent<RawImage>();
-            _brickBgRaw.raycastTarget = false;
-            var brickSprite = _catalog != null ? _catalog.SkillTreeBgTile : null;
-            if (brickSprite != null && brickSprite.texture != null)
-            {
-                _brickBgRaw.texture = brickSprite.texture;
-                _brickBgRaw.color = Color.white;
-            }
-            else
-            {
-                _brickBgRaw.color = new Color(0.32f, 0.44f, 0.60f, 1f);
-            }
+            _sandBg = bgGo.GetComponent<RawImage>();
+            _sandBg.raycastTarget = false;
+            _sandBg.texture = UiShapes.SandTile;
 
             var contentGo = new GameObject("GraphContent", typeof(RectTransform));
             contentGo.transform.SetParent(vpGo.transform, false);
@@ -123,7 +118,7 @@ namespace BeforeTheTide.UI
             _contentRt.anchorMax = new Vector2(0.5f, 0.5f);
             _contentRt.sizeDelta = new Vector2(2600f, 2000f);
             _contentRt.anchoredPosition = Vector2.zero;
-            _contentRt.localScale = Vector3.one * 0.78f;
+            _contentRt.localScale = Vector3.one * DefaultZoom;
 
             _panZoom = vpGo.GetComponent<SkillTreePanZoom>();
             _panZoom.Content = _contentRt;
@@ -134,45 +129,20 @@ namespace BeforeTheTide.UI
 
         private void BuildHeader(Transform rtRoot)
         {
-            // Floating controls directly over the brick wall (no dark top bar)
-            var glassPill = UiBuilderHelper.CreatePanel(
-                "GlassPill", rtRoot,
-                new Vector2(0, 1), new Vector2(0, 1),
-                new Vector2(14, -56), new Vector2(154, -14),
-                UiBuilderHelper.SandPanel, true);
-
-            Sprite glassSp = _catalog != null ? _catalog.GetIcon("glass") : null;
-            if (glassSp != null)
-            {
-                var ig = new GameObject("GlassIcon", typeof(RectTransform), typeof(Image));
-                ig.transform.SetParent(glassPill, false);
-                var irt = ig.GetComponent<RectTransform>();
-                irt.anchorMin = new Vector2(0, 0.5f);
-                irt.anchorMax = new Vector2(0, 0.5f);
-                irt.pivot = new Vector2(0, 0.5f);
-                irt.anchoredPosition = new Vector2(8f, 0f);
-                irt.sizeDelta = new Vector2(26f, 26f);
-                var iImg = ig.GetComponent<Image>();
-                iImg.sprite = glassSp;
-                iImg.preserveAspect = true;
-                iImg.raycastTarget = false;
-            }
-            _glassText = UiBuilderHelper.CreateText("GlassTxt", glassPill, "0", _font, 18f, UiBuilderHelper.NavyInk, TextAlignmentOptions.MidlineLeft);
-            UiBuilderHelper.SetRect(_glassText.rectTransform, Vector2.zero, Vector2.one, new Vector2(18f, 0f), new Vector2(-42f, 0f));
+            var pill = UiBuilderHelper.CreatePanel("GlassPill", rtRoot, new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -68), new Vector2(148, -16), UiTheme.Paper);
+            UiBuilderHelper.CreateIcon("glass", pill, 32f, new Vector2(0f, 0.5f), new Vector2(28f, 1f));
+            _glassText = UiBuilderHelper.CreateText("GlassTxt", pill, "0", _font, UiTheme.Heading, UiTheme.Ink, TextAlignmentOptions.MidlineLeft);
+            _glassText.rectTransform.offsetMin = new Vector2(52f, 2f);
+            _glassText.textWrappingMode = TextWrappingModes.NoWrap;
+            _glassPill = UiMotion.On(pill);
 
             BuildStageSelector(rtRoot);
 
-            var titleBtn = UiBuilderHelper.CreateButton("TitleBtn", rtRoot, "타이틀", _font, 15f, UiBuilderHelper.SandPanel, UiBuilderHelper.NavyInk, () =>
-            {
-                _onReturnTitle?.Invoke();
-            });
-            UiBuilderHelper.SetRect(titleBtn.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-186, -35), new Vector2(78, 42));
+            var titleBtn = UiBuilderHelper.CreateButton("TitleBtn", rtRoot, "타이틀", _font, UiTheme.Body, UiTheme.Paper, UiTheme.Ink, () => _onReturnTitle?.Invoke(), false);
+            UiBuilderHelper.SetRect(titleBtn.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-232, -42), new Vector2(96, 52));
 
-            var goBtn = UiBuilderHelper.CreateButton("DeployBtn", rtRoot, "출격!", _font, 20f, UiBuilderHelper.BucketRed, Color.white, () =>
-            {
-                _onDeployStage?.Invoke(_previewStage);
-            });
-            UiBuilderHelper.SetRect(goBtn.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-76, -35), new Vector2(126, 44));
+            var goBtn = UiBuilderHelper.CreateButton("DeployBtn", rtRoot, "해변으로!", _font, UiTheme.Heading, UiTheme.Primary, UiTheme.Ink, () => _onDeployStage?.Invoke(_previewStage), false);
+            UiBuilderHelper.SetRect(goBtn.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-96, -46), new Vector2(160, 60));
         }
 
         private void BuildStageSelector(Transform rtRoot)
@@ -180,25 +150,25 @@ namespace BeforeTheTide.UI
             var stageBox = UiBuilderHelper.CreatePanel(
                 "StageSelector", rtRoot,
                 new Vector2(0.5f, 1), new Vector2(0.5f, 1),
-                new Vector2(-118, -56), new Vector2(118, -14),
-                UiBuilderHelper.SandPanel, true);
+                new Vector2(-132, -72), new Vector2(132, -16),
+                UiTheme.Paper);
 
-            _prevStageBtn = UiBuilderHelper.CreateButton("PrevStage", stageBox, "<", _font, 20f, UiBuilderHelper.DeepOcean, Color.white, () =>
+            _prevStageBtn = UiBuilderHelper.CreateButton("PrevStage", stageBox, "<", _font, UiTheme.Heading, UiTheme.PaperShade, UiTheme.Ink, () =>
             {
                 _previewStage = Mathf.Max(1, _previewStage - 1);
                 RefreshStageSelector();
             });
-            UiBuilderHelper.SetRect(_prevStageBtn.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(22, 0), new Vector2(36, 34));
+            UiBuilderHelper.SetRect(_prevStageBtn.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(32, 1), new Vector2(44, 42));
 
-            _stageText = UiBuilderHelper.CreateText("StageLabel", stageBox, "스테이지 1", _font, 17f, UiBuilderHelper.NavyInk);
+            _stageText = UiBuilderHelper.CreateText("StageLabel", stageBox, "스테이지 1", _font, UiTheme.Body, UiTheme.Ink);
             UiBuilderHelper.SetRect(_stageText.rectTransform, new Vector2(0, 0), new Vector2(1, 1), Vector2.zero, new Vector2(-84, 0));
 
-            _nextStageBtn = UiBuilderHelper.CreateButton("NextStage", stageBox, ">", _font, 20f, UiBuilderHelper.DeepOcean, Color.white, () =>
+            _nextStageBtn = UiBuilderHelper.CreateButton("NextStage", stageBox, ">", _font, UiTheme.Heading, UiTheme.PaperShade, UiTheme.Ink, () =>
             {
                 _previewStage = Mathf.Min(_state.HighestUnlockedStage, _previewStage + 1);
                 RefreshStageSelector();
             });
-            UiBuilderHelper.SetRect(_nextStageBtn.GetComponent<RectTransform>(), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-22, 0), new Vector2(36, 34));
+            UiBuilderHelper.SetRect(_nextStageBtn.GetComponent<RectTransform>(), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-32, 1), new Vector2(44, 42));
         }
 
         private static RectTransform CreateFullLayer(string name, Transform parent)
@@ -243,16 +213,21 @@ namespace BeforeTheTide.UI
 
         private void HandleNodeClick(string upgradeId)
         {
+            var node = _nodes[upgradeId];
             if (_shop.TryBuy(upgradeId))
             {
                 _audio?.PlayGlass();
                 RefreshTree();
+                node.PlayBought();
+                _glassPill.Punch(0.12f);
                 _onUpgraded?.Invoke();
+                return;
             }
-            else
-            {
-                _audio?.PlayError();
-            }
+
+            node.PlayRefused();
+            if (node.State == SkillNodeState.Completed) return;
+            if (_shop.GetNodeState(node.Data, out int cost, out _) == SkillNodeState.Locked && cost > 0) _glassPill.Shake();
+            _audio?.PlayError();
         }
 
         public void Open(int defaultStage = -1)
@@ -263,7 +238,8 @@ namespace BeforeTheTide.UI
                 : Mathf.Clamp(_state.CurrentStage, 1, _state.HighestUnlockedStage);
             _hovered = null;
             _rootGo.SetActive(true);
-            _panZoom.ResetView(0.78f);
+            _panZoom.ResetView(DefaultZoom);
+            _contentRt.anchoredPosition = new Vector2(0f, -40f);
             RefreshTree();
         }
 
@@ -295,9 +271,10 @@ namespace BeforeTheTide.UI
                 var state = _shop.GetNodeState(u, out int cost, out _);
                 bool isTeaserPadlock = IsTeaserPadlock(u, state);
 
-                node.ApplyVisualState(state, lv, cost, isTeaserPadlock, _catalog, lockSprite);
+                node.ApplyVisualState(state, lv, cost, isTeaserPadlock, lockSprite, _opened);
             }
 
+            _opened = true;
             _glassText.text = $"{NumberFormat.Format(_state.SeaGlass)}";
             RefreshStageSelector();
             RefreshTooltip();
@@ -339,19 +316,15 @@ namespace BeforeTheTide.UI
         {
             if (!IsOpen) return;
 
-            SyncBrickBackground();
-
-            float pulse = 1f + Mathf.Sin(Time.unscaledTime * 4.5f) * 0.04f;
-            foreach (var kv in _nodes)
-                kv.Value.ApplyPulseScale(pulse);
+            SyncSandBackground();
 
             if (_hovered != null && _tooltip != null && _tooltip.IsVisible && _nodes.TryGetValue(_hovered.Id, out var node))
                 _tooltip.PositionNearNode(node.RectTransform);
         }
 
-        private void SyncBrickBackground()
+        private void SyncSandBackground()
         {
-            if (_brickBgRaw == null || _brickBgRaw.texture == null || _viewportRt == null || _contentRt == null)
+            if (_sandBg == null || _sandBg.texture == null || _viewportRt == null || _contentRt == null)
                 return;
 
             float scale = Mathf.Max(0.1f, _contentRt.localScale.x);
@@ -362,7 +335,7 @@ namespace BeforeTheTide.UI
             Vector2 pan = _contentRt.anchoredPosition;
             float uvX = -pan.x / (tileSize * scale) - uvW * 0.5f;
             float uvY = -pan.y / (tileSize * scale) - uvH * 0.5f;
-            _brickBgRaw.uvRect = new Rect(uvX, uvY, uvW, uvH);
+            _sandBg.uvRect = new Rect(uvX, uvY, uvW, uvH);
         }
     }
 }

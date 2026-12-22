@@ -7,57 +7,46 @@ using UnityEngine.UI;
 
 namespace BeforeTheTide.UI
 {
+    /// <summary>
+    /// One upgrade as a paper tile on sand. Owned = gold, buyable = bright paper with a sea-blue price,
+    /// too expensive = faded with a red price, locked = sand with a padlock.
+    /// </summary>
     internal sealed class SkillTreeNodeView
     {
-        private static readonly Color LineGold = new Color(0.92f, 0.78f, 0.42f, 0.96f);
-        private static readonly Color LineGreen = new Color(0.48f, 0.86f, 0.56f, 0.95f);
-        private static readonly Color LineLocked = new Color(0.38f, 0.48f, 0.62f, 0.68f);
-        private static readonly Color FallbackLockedColor = new Color(0.55f, 0.62f, 0.70f, 1f);
-        private static readonly Color BadgeGreen = new Color(0.56f, 0.96f, 0.48f, 1f);
-        private static readonly Color BadgeGold = new Color(0.99f, 0.85f, 0.38f, 1f);
+        // Drawn inside the zoomed tree: 22 lands above the 16 px floor at the default zoom
+        private const float NodeText = 22f;
+
+        private static readonly Color LineOwned = UiTheme.GoldSand;
+        private static readonly Color LineOpen = UiTheme.Paper;
+        private static readonly Color LineLocked = UiTheme.Hex("#CDB07A");
+        private static readonly Color FaceLocked = UiTheme.Hex("#DCC391");
 
         public UpgradeData Data { get; }
         public RectTransform RectTransform { get; }
         public SkillNodeState State { get; private set; }
-        public bool IsPadlockLocked { get; private set; }
 
-        private readonly Button _button;
-        private readonly Image _frameImg;
-        private readonly Image _iconImg;
+        private readonly Image _face;
+        private readonly Image _icon;
         private readonly Sprite _normalIcon;
-        private readonly TextMeshProUGUI _levelBadge;
-        private readonly TextMeshProUGUI _cornerBadge;
-        private readonly GameObject _ribbonGo;
-        private readonly Image _ribbonImg;
-        private readonly TextMeshProUGUI _ribbonCostText;
-        private readonly Image _lineToParent;
+        private readonly TextMeshProUGUI _level;
+        private readonly Image _chip;
+        private readonly TextMeshProUGUI _cost;
+        private readonly Image _line;
+        private readonly UiMotion _motion;
+        private bool _shownOnce;
 
-        private SkillTreeNodeView(
-            UpgradeData data,
-            RectTransform rt,
-            Button button,
-            Image frameImg,
-            Image iconImg,
-            Sprite normalIcon,
-            TextMeshProUGUI levelBadge,
-            TextMeshProUGUI cornerBadge,
-            GameObject ribbonGo,
-            Image ribbonImg,
-            TextMeshProUGUI ribbonCostText,
-            Image lineToParent)
+        private SkillTreeNodeView(UpgradeData data, RectTransform rt, Image face, Image icon, Sprite normalIcon, TextMeshProUGUI level, Image chip, TextMeshProUGUI cost, Image line)
         {
             Data = data;
             RectTransform = rt;
-            _button = button;
-            _frameImg = frameImg;
-            _iconImg = iconImg;
+            _face = face;
+            _icon = icon;
             _normalIcon = normalIcon;
-            _levelBadge = levelBadge;
-            _cornerBadge = cornerBadge;
-            _ribbonGo = ribbonGo;
-            _ribbonImg = ribbonImg;
-            _ribbonCostText = ribbonCostText;
-            _lineToParent = lineToParent;
+            _level = level;
+            _chip = chip;
+            _cost = cost;
+            _line = line;
+            _motion = UiMotion.On(rt);
         }
 
         public static SkillTreeNodeView Create(
@@ -70,225 +59,84 @@ namespace BeforeTheTide.UI
             SkillTreeController owner,
             Action<string> onClick)
         {
-            Image lineImg = parentData != null
+            Image line = parentData != null
                 ? CreateConnectorLine(linesLayer, new Vector2(parentData.TreeX, parentData.TreeY), new Vector2(data.TreeX, data.TreeY))
                 : null;
 
-            float size = data.Id == "core_seed" ? 98f : (data.IsActionUnlock ? 90f : 84f);
-            string capturedId = data.Id;
+            float size = data.Id == "core_seed" ? 108f : 92f;
+            string id = data.Id;
+            var btn = UiBuilderHelper.CreateButton("Node_" + id, nodesLayer, "", font, NodeText, UiTheme.Paper, UiTheme.Ink, () => onClick?.Invoke(id), false);
+            var rt = btn.GetComponent<RectTransform>();
+            UiBuilderHelper.SetRect(rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(data.TreeX, data.TreeY), new Vector2(size, size));
 
-            var nodeGo = new GameObject($"Node_{data.Id}", typeof(RectTransform), typeof(Image), typeof(Button));
-            nodeGo.transform.SetParent(nodesLayer, false);
-
-            var rt = nodeGo.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.5f, 0.5f);
-            rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2(data.TreeX, data.TreeY);
-            rt.sizeDelta = new Vector2(size, size);
-
-            var frameImg = nodeGo.GetComponent<Image>();
-            frameImg.preserveAspect = true;
-
-            var btn = ConfigureNodeButton(nodeGo.GetComponent<Button>(), () => onClick?.Invoke(capturedId));
+            bool leveled = data.MaxLevel > 1;
             Sprite normalIcon = ResolveNodeIcon(catalog, data);
-            var iconImg = CreateIconImage(nodeGo.transform, size * 0.54f, normalIcon);
+            var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+            iconGo.transform.SetParent(btn.transform, false);
+            float iconSize = size * (leveled ? 0.52f : 0.62f);
+            UiBuilderHelper.SetRect((RectTransform)iconGo.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, leveled ? 14f : 4f), new Vector2(iconSize, iconSize));
+            var icon = iconGo.GetComponent<Image>();
+            icon.sprite = normalIcon;
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
 
-            var lvBadge = UiBuilderHelper.CreateText("LvBadge", nodeGo.transform, "", font, 12f, Color.white, TextAlignmentOptions.TopLeft, false);
-            lvBadge.rectTransform.offsetMin = new Vector2(17f, 0f);
-            lvBadge.rectTransform.offsetMax = new Vector2(-14f, -15f);
+            var level = btn.transform.Find("Label").GetComponent<TextMeshProUGUI>();
+            level.textWrappingMode = TextWrappingModes.NoWrap;
+            UiBuilderHelper.SetRect(level.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 21f), new Vector2(0f, 24f));
 
-            var cornerBadge = UiBuilderHelper.CreateText("CornerBadge", nodeGo.transform, "", font, 13f, BadgeGold, TextAlignmentOptions.BottomRight, false);
-            cornerBadge.rectTransform.offsetMin = new Vector2(14f, 16f);
-            cornerBadge.rectTransform.offsetMax = new Vector2(-16f, 0f);
+            var chipGo = new GameObject("CostChip", typeof(RectTransform), typeof(Image));
+            chipGo.transform.SetParent(btn.transform, false);
+            UiBuilderHelper.SetRect((RectTransform)chipGo.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, -14f), new Vector2(80f, 32f));
+            var chip = chipGo.GetComponent<Image>();
+            chip.sprite = UiShapes.Pill;
+            chip.type = Image.Type.Sliced;
+            chip.raycastTarget = false;
+            UiBuilderHelper.CreateIcon("glass", chipGo.transform, 22f, new Vector2(0f, 0.5f), new Vector2(17f, 0f));
+            var cost = UiBuilderHelper.CreateText("Cost", chipGo.transform, "", font, NodeText, Color.white);
+            cost.rectTransform.offsetMin = new Vector2(26f, 0f);
+            cost.rectTransform.offsetMax = new Vector2(-4f, 0f);
+            cost.textWrappingMode = TextWrappingModes.NoWrap;
 
-            CreateCostRibbon(nodeGo.transform, font, out var ribbonGo, out var ribbonImg, out var ribbonCostText);
-
-            var proxy = nodeGo.AddComponent<SkillNodeHoverProxy>();
+            var proxy = btn.gameObject.AddComponent<SkillNodeHoverProxy>();
             proxy.Data = data;
             proxy.Owner = owner;
-
-            return new SkillTreeNodeView(
-                data, rt, btn, frameImg, iconImg, normalIcon,
-                lvBadge, cornerBadge, ribbonGo, ribbonImg, ribbonCostText, lineImg);
+            return new SkillTreeNodeView(data, rt, btn.GetComponent<Image>(), icon, normalIcon, level, chip, cost, line);
         }
 
-        public void ApplyVisualState(
-            SkillNodeState state,
-            int level,
-            int cost,
-            bool isTeaserPadlock,
-            VisualAssetCatalogSO catalog,
-            Sprite lockSprite)
+        public void PlayBought() => _motion.Punch(0.26f);
+        public void PlayRefused() => _motion.Shake();
+
+        public void ApplyVisualState(SkillNodeState state, int level, int cost, bool isTeaserPadlock, Sprite lockSprite, bool animateNew)
         {
             State = state;
             bool visible = state != SkillNodeState.Hidden || isTeaserPadlock;
-            _button.gameObject.SetActive(visible);
-            UpdateConnectorLine(visible, state, level);
+            bool wasVisible = _shownOnce && RectTransform.gameObject.activeSelf;
+            RectTransform.gameObject.SetActive(visible);
+            if (_line != null)
+            {
+                _line.gameObject.SetActive(visible);
+                _line.color = state == SkillNodeState.Completed || level > 0 ? LineOwned
+                    : state == SkillNodeState.Purchasable ? LineOpen : LineLocked;
+            }
+            _shownOnce = true;
             if (!visible) return;
+            if (animateNew && !wasVisible) _motion.Show(0.12f);
 
-            IsPadlockLocked = isTeaserPadlock || (state == SkillNodeState.Locked && cost <= 0);
+            bool locked = isTeaserPadlock || (state == SkillNodeState.Locked && cost <= 0);
+            bool completed = state == SkillNodeState.Completed;
+            bool buyable = state == SkillNodeState.Purchasable;
 
-            if (IsPadlockLocked)
-                ApplyPadlockVisual(catalog, lockSprite);
-            else if (state == SkillNodeState.Completed)
-                ApplyCompletedVisual(catalog, level);
-            else if (state == SkillNodeState.Purchasable)
-                ApplyPurchasableVisual(catalog, level, cost);
-            else
-                ApplyUnaffordableVisual(catalog, level, cost);
+            _face.color = locked ? FaceLocked : completed ? UiTheme.GoldSand : buyable ? UiTheme.Paper : UiTheme.PaperShade;
+            _icon.sprite = locked && lockSprite != null ? lockSprite : _normalIcon;
+            _icon.color = new Color(1f, 1f, 1f, locked ? 0.55f : completed || buyable ? 1f : 0.72f);
+            _level.text = locked || Data.MaxLevel <= 1 ? "" : $"{level}/{Data.MaxLevel}";
 
-            RectTransform.localScale = Vector3.one;
-        }
-
-        public void ApplyPulseScale(float pulse)
-        {
-            if (State == SkillNodeState.Purchasable && RectTransform != null)
-                RectTransform.localScale = Vector3.one * pulse;
-        }
-
-        private void UpdateConnectorLine(bool visible, SkillNodeState state, int level)
-        {
-            if (_lineToParent == null) return;
-            _lineToParent.gameObject.SetActive(visible);
-            if (!visible) return;
-
-            if (state == SkillNodeState.Completed || level > 0)
-                _lineToParent.color = LineGold;
-            else if (state == SkillNodeState.Purchasable)
-                _lineToParent.color = LineGreen;
-            else
-                _lineToParent.color = LineLocked;
-        }
-
-        private void ApplyPadlockVisual(VisualAssetCatalogSO cat, Sprite lockSprite)
-        {
-            SetFrame(cat != null ? cat.SkillNodeLocked : null, FallbackLockedColor);
-            _iconImg.sprite = lockSprite != null ? lockSprite : _normalIcon;
-            _iconImg.color = Color.white;
-            _levelBadge.text = "";
-            _cornerBadge.text = "";
-            _ribbonGo.SetActive(false);
-            _button.interactable = false;
-        }
-
-        private void ApplyCompletedVisual(VisualAssetCatalogSO cat, int level)
-        {
-            SetFrame(cat != null ? cat.SkillNodeCompleted : null, UiBuilderHelper.GoodGreen);
-            _iconImg.sprite = _normalIcon;
-            _iconImg.color = Color.white;
-            _levelBadge.text = $"{level}/{Data.MaxLevel}";
-            _levelBadge.color = Color.white;
-            _cornerBadge.text = Data.MaxLevel > 1 ? "MAX" : "+";
-            _cornerBadge.color = BadgeGreen;
-            _ribbonGo.SetActive(false);
-            _button.interactable = true;
-        }
-
-        private void ApplyPurchasableVisual(VisualAssetCatalogSO cat, int level, int cost)
-        {
-            SetFrame(cat != null ? cat.SkillNodePurchasable : null, UiBuilderHelper.GoodGreen);
-            _iconImg.sprite = _normalIcon;
-            _iconImg.color = Color.white;
-            _levelBadge.text = $"{level}/{Data.MaxLevel}";
-            _levelBadge.color = Color.white;
-            _cornerBadge.text = "";
-            ApplyCostRibbon(cost, cat != null ? cat.SkillRibbonGreen : null, UiBuilderHelper.GoodGreen);
-            _button.interactable = true;
-        }
-
-        private void ApplyUnaffordableVisual(VisualAssetCatalogSO cat, int level, int cost)
-        {
-            SetFrame(cat != null ? cat.SkillNodeUnaffordable : null, UiBuilderHelper.BucketRed);
-            _iconImg.sprite = _normalIcon;
-            _iconImg.color = Color.white;
-            _levelBadge.text = $"{level}/{Data.MaxLevel}";
-            _levelBadge.color = Color.white;
-            _cornerBadge.text = "";
-            ApplyCostRibbon(cost, cat != null ? cat.SkillRibbonRed : null, UiBuilderHelper.BucketRed);
-            _button.interactable = false;
-        }
-
-        private void SetFrame(Sprite sprite, Color fallbackColor)
-        {
-            if (sprite != null)
-            {
-                _frameImg.sprite = sprite;
-                _frameImg.color = Color.white;
-            }
-            else
-            {
-                _frameImg.color = fallbackColor;
-            }
-        }
-
-        private void ApplyCostRibbon(int cost, Sprite ribbonSprite, Color fallbackColor)
-        {
-            _ribbonGo.SetActive(cost > 0);
-            if (cost <= 0) return;
-
-            if (ribbonSprite != null)
-            {
-                _ribbonImg.sprite = ribbonSprite;
-                _ribbonImg.color = Color.white;
-            }
-            else
-            {
-                _ribbonImg.color = fallbackColor;
-            }
-            _ribbonCostText.text = $"{cost}";
-        }
-
-        private static Button ConfigureNodeButton(Button btn, Action onClick)
-        {
-            var cb = btn.colors;
-            cb.normalColor = Color.white;
-            cb.highlightedColor = new Color(1.08f, 1.06f, 0.98f, 1f);
-            cb.pressedColor = new Color(0.86f, 0.86f, 0.86f, 1f);
-            cb.disabledColor = new Color(0.88f, 0.88f, 0.88f, 0.92f);
-            btn.colors = cb;
-            btn.onClick.AddListener(() => onClick?.Invoke());
-            return btn;
-        }
-
-        private static Image CreateIconImage(Transform parent, float iconSize, Sprite sprite)
-        {
-            var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
-            iconGo.transform.SetParent(parent, false);
-            var irt = iconGo.GetComponent<RectTransform>();
-            irt.anchorMin = new Vector2(0.5f, 0.5f);
-            irt.anchorMax = new Vector2(0.5f, 0.5f);
-            irt.anchoredPosition = new Vector2(0f, 1f);
-            irt.sizeDelta = new Vector2(iconSize, iconSize);
-            var iconImg = iconGo.GetComponent<Image>();
-            iconImg.sprite = sprite;
-            iconImg.preserveAspect = true;
-            iconImg.raycastTarget = false;
-            return iconImg;
-        }
-
-        private static void CreateCostRibbon(
-            Transform parent,
-            TMP_FontAsset font,
-            out GameObject ribbonGo,
-            out Image ribbonImg,
-            out TextMeshProUGUI costText)
-        {
-            ribbonGo = new GameObject("CostRibbon", typeof(RectTransform), typeof(Image));
-            ribbonGo.transform.SetParent(parent, false);
-            var ribRt = ribbonGo.GetComponent<RectTransform>();
-            ribRt.anchorMin = new Vector2(0.5f, 0f);
-            ribRt.anchorMax = new Vector2(0.5f, 0f);
-            ribRt.pivot = new Vector2(0.5f, 1f);
-            ribRt.anchoredPosition = new Vector2(0f, 6f);
-            ribRt.sizeDelta = new Vector2(54f, 36f);
-            ribbonImg = ribbonGo.GetComponent<Image>();
-            ribbonImg.preserveAspect = true;
-            ribbonImg.raycastTarget = false;
-
-            costText = UiBuilderHelper.CreateText("CostText", ribbonGo.transform, "", font, 14f, Color.white, TextAlignmentOptions.Center, false);
-            costText.rectTransform.offsetMin = new Vector2(2f, 7f);
-            costText.rectTransform.offsetMax = new Vector2(-2f, -1f);
-            ribbonGo.SetActive(false);
+            bool showCost = !locked && !completed && cost > 0;
+            _chip.gameObject.SetActive(showCost);
+            if (!showCost) return;
+            _chip.color = buyable ? UiTheme.Sea : UiTheme.Paper;
+            _cost.color = buyable ? Color.white : UiTheme.DangerInk;
+            _cost.text = cost.ToString();
         }
 
         private static Image CreateConnectorLine(Transform linesLayer, Vector2 a, Vector2 b)
@@ -299,12 +147,9 @@ namespace BeforeTheTide.UI
             img.raycastTarget = false;
             img.color = LineLocked;
 
-            var rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.5f, 0.5f);
-            rt.anchorMax = new Vector2(0.5f, 0.5f);
             Vector2 dir = b - a;
-            rt.sizeDelta = new Vector2(dir.magnitude, 5f);
-            rt.anchoredPosition = (a + b) * 0.5f;
+            var rt = go.GetComponent<RectTransform>();
+            UiBuilderHelper.SetRect(rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), (a + b) * 0.5f, new Vector2(dir.magnitude, 8f));
             rt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
             return img;
         }

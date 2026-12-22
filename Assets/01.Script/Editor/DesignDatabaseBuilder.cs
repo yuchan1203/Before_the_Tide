@@ -48,7 +48,7 @@ namespace BeforeTheTide.Editor
             return new List<BuildingDefSO>
             {
                 MakeBuilding("mound", "모래 더미", 12f, 5, 0, 0, 1f, 1f, 20f, 0.1, 1f, 1, false, true, 0, false, false, false, false, false, 1, "", "가장 싸고 약한 벽", "#E9D5A8", ""),
-                MakeBuilding("wall", "성벽", 20f, 15, 3, 0, 1f, 1f, 65f, 0.3, 1f, 1, false, true, 0, false, false, false, false, false, 1, "unlock_water_wall", "오토타일 성벽", "#C8A26E", ""),
+                MakeBuilding("wall", "성벽", 20f, 15, 3, 0, 1f, 1f, 65f, 0.3, 1f, 1, false, true, 0, false, false, false, false, false, 1, "unlock_water_wall", "이어 지으면 하나로 붙는 벽", "#C8A26E", ""),
                 MakeBuilding("tower", "성탑", 15f, 20, 5, 0, 1.7f, 1.5f, 45f, 1.0, 1.8f, 3, true, false, 0, false, false, false, false, true, 1, "unlock_tower", "감탄의 주 원천", "#C8A26E", ""),
                 MakeBuilding("sand_gate", "성문", 25f, 35, 10, 0, 1f, 1f, 100f, 1.5, 1f, 1, false, false, 0, false, false, false, false, false, 1, "unlock_gate", "인접 탑과 벽 감탄 +40%", "#F0CD7B", ""),
                 MakeBuilding("trench", "도랑", -20f, 0, 0, 0, 1f, 1f, 999f, 0.05, 1f, 2, false, true, 8, false, false, false, false, true, 1, "unlock_trench", "파도 물 흡수(+모래)", "#9C7B52", ""),

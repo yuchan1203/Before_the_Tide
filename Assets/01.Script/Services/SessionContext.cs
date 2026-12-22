@@ -10,7 +10,6 @@ namespace BeforeTheTide.Services
         public static IDesignDataProvider DesignProvider { get; set; }
         public static GameDesignDatabase Database { get; set; }
         public static SaveData InitialSaveData { get; set; }
-        public static string StatusNotice { get; set; } = "";
 
         public static void EnsureInitialized(SupabaseConfigSO supabaseConfig, DesignDatabaseSO localDatabase)
         {

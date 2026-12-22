@@ -5,15 +5,20 @@ using UnityEngine;
 
 namespace BeforeTheTide.UI
 {
+    /// <summary>Outlined words that pop over a cell. Repeats on one spot stack instead of overprinting.</summary>
     public class FloatingTextPool : MonoBehaviour
     {
+        private const float LifeSec = 0.95f;
+        private const float StackPx = 24f;
+
         private class FloatingEntry
         {
             public RectTransform Rt;
             public TextMeshProUGUI Txt;
             public Vector3 WorldPos;
             public float Life;
-            public float MaxLife;
+            public float Offset;
+            public int Cell;
         }
 
         private GameManager _gm;
@@ -39,33 +44,39 @@ namespace BeforeTheTide.UI
         {
             if (_gm == null || _gm.Grid == null || cellIdx < 0 || cellIdx >= _gm.Grid.CellCount) return;
             ref var cell = ref _gm.Grid.Cells[cellIdx];
-            Vector3 wp = _gm.Grid.CellToWorldTop(cell.X, cell.Y) + new Vector3(0f, 0.35f, 0f);
 
             FloatingEntry entry = null;
             for (int i = 0; i < _pool.Count; i++)
             {
-                if (_pool[i].Life <= 0f)
+                var other = _pool[i];
+                if (other.Life <= 0f)
                 {
-                    entry = _pool[i];
-                    break;
+                    entry ??= other;
+                    continue;
                 }
+                // Push fresh neighbours on the same cell up so the newest word is always readable
+                if (other.Cell == cellIdx && other.Life > LifeSec * 0.45f) other.Offset += StackPx;
             }
 
             if (entry == null)
             {
-                var txt = UiBuilderHelper.CreateText($"Float_{_pool.Count}", _floatingRoot, "", _font, 19f, color);
+                var txt = UiBuilderHelper.CreateText($"Float_{_pool.Count}", _floatingRoot, "", _font, UiTheme.Heading, color);
+                UiTheme.ApplyOutline(txt);
+                txt.textWrappingMode = TextWrappingModes.NoWrap;
                 txt.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
                 txt.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-                txt.rectTransform.sizeDelta = new Vector2(220f, 34f);
+                txt.rectTransform.sizeDelta = new Vector2(360f, 40f);
                 entry = new FloatingEntry { Rt = txt.rectTransform, Txt = txt };
                 _pool.Add(entry);
             }
 
-            entry.WorldPos = wp;
-            entry.Life = 0.95f;
-            entry.MaxLife = 0.95f;
+            entry.WorldPos = _gm.Grid.CellToWorldTop(cell.X, cell.Y) + new Vector3(0f, 0.35f, 0f);
+            entry.Life = LifeSec;
+            entry.Offset = 0f;
+            entry.Cell = cellIdx;
             entry.Txt.text = text;
             entry.Txt.color = color;
+            entry.Rt.localScale = Vector3.zero;
             entry.Txt.gameObject.SetActive(true);
         }
 
@@ -74,6 +85,7 @@ namespace BeforeTheTide.UI
             if (_gm == null || _gm.CameraRig == null) return;
             var cam = _gm.CameraRig.Camera;
             if (cam == null) return;
+            float canvasScale = _floatingRoot.lossyScale.x;
 
             for (int i = 0; i < _pool.Count; i++)
             {
@@ -85,11 +97,15 @@ namespace BeforeTheTide.UI
                     fe.Txt.gameObject.SetActive(false);
                     continue;
                 }
-                float p = 1f - fe.Life / fe.MaxLife;
-                fe.Rt.position = cam.WorldToScreenPoint(fe.WorldPos + new Vector3(0f, p * 0.85f, 0f));
-                Color col = fe.Txt.color;
-                col.a = 1f - p * p;
-                fe.Txt.color = col;
+                float age = LifeSec - fe.Life;
+                float rise = 1f - Mathf.Pow(1f - age / LifeSec, 3f);
+                Vector3 screen = cam.WorldToScreenPoint(fe.WorldPos);
+                screen.y += (fe.Offset + rise * 34f) * canvasScale;
+                screen.z = 0f;
+                fe.Rt.position = screen;
+                float pop = Mathf.Clamp01(age / UiTheme.Tap);
+                fe.Rt.localScale = Vector3.one * Mathf.LerpUnclamped(0.5f, 1f, UiMotion.EaseOutBack(pop));
+                fe.Txt.alpha = Mathf.Clamp01(fe.Life / 0.28f);
             }
         }
     }

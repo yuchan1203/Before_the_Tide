@@ -139,9 +139,6 @@ namespace BeforeTheTide.Core
             StartRun();
             IsReady = true;
             OnInitialized?.Invoke();
-
-            if (!string.IsNullOrEmpty(SessionContext.StatusNotice))
-                OnTipRequested?.Invoke(SessionContext.StatusNotice);
         }
 
         private void ApplyRuntimeSystems(GameRuntimeSystems systems)

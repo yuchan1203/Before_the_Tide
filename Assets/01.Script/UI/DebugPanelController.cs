@@ -26,7 +26,7 @@ namespace BeforeTheTide.UI
             _panel = UiBuilderHelper.CreatePanel("DebugPanel", root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-272, -310), new Vector2(-10, -58), new Color(0.14f, 0.19f, 0.26f, 0.94f), false).gameObject;
             var dp = _panel.transform;
 
-            _speedText = UiBuilderHelper.CreateText("DbgTitle", dp, "개발 패널 (F1) | x1", _font, 15f, UiBuilderHelper.ShovelYellow);
+            _speedText = UiBuilderHelper.CreateText("DbgTitle", dp, "개발 패널 (F1) | x1", _font, 15f, UiTheme.Primary);
             UiBuilderHelper.SetRect(_speedText.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -16), new Vector2(0, 26));
 
             AddBtn(dp, "x1", 8, -36, 56, () => { _gm.SetTimeSpeed(1f); _speedText.text = "개발 패널 (F1) | x1"; });
@@ -65,7 +65,7 @@ namespace BeforeTheTide.UI
 
         private void AddBtn(Transform parent, string label, float x, float y, float w, UnityEngine.Events.UnityAction onClick)
         {
-            var btn = UiBuilderHelper.CreateButton("Dbg_" + label, parent, label, _font, 13f, UiBuilderHelper.SandPanel, UiBuilderHelper.NavyInk, onClick);
+            var btn = UiBuilderHelper.CreateButton("Dbg_" + label, parent, label, _font, 13f, UiTheme.Paper, UiTheme.Ink, onClick);
             var rt = btn.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(0, 1);
             rt.anchorMax = new Vector2(0, 1);

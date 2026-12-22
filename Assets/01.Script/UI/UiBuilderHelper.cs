@@ -1,3 +1,4 @@
+using BeforeTheTide.Audio;
 using BeforeTheTide.Data;
 using TMPro;
 using UnityEngine;
@@ -21,25 +22,6 @@ namespace BeforeTheTide.UI
                 }
                 return _whiteSprite;
             }
-        }
-
-        public static readonly Color CreamBg = Hex("#FFF4DC", 0.96f);
-        public static readonly Color CreamSolid = Hex("#FFF6E4", 1f);
-        public static readonly Color SandPanel = Hex("#F7E6C4", 0.98f);
-        public static readonly Color SandBorder = Hex("#C8A26E", 1f);
-        public static readonly Color NavyInk = Hex("#1F364D", 1f);
-        public static readonly Color MutedInk = Hex("#526576", 1f);
-        public static readonly Color BucketRed = Hex("#E8483B", 1f);
-        public static readonly Color ShovelYellow = Hex("#F6C744", 1f);
-        public static readonly Color WaterTeal = Hex("#5BBCC4", 1f);
-        public static readonly Color DeepOcean = Hex("#2F8FA8", 1f);
-        public static readonly Color GoodGreen = Hex("#4CAF50", 1f);
-        public static readonly Color OverlayDim = new Color(0.08f, 0.14f, 0.22f, 0.58f);
-
-        public static Color Hex(string hex, float a = 1f)
-        {
-            if (ColorUtility.TryParseHtmlString(hex, out Color c)) { c.a = a; return c; }
-            return new Color(1, 1, 1, a);
         }
 
         public static Canvas CreateMainCanvas(string name, Transform parent = null)
@@ -68,16 +50,12 @@ namespace BeforeTheTide.UI
             rt.offsetMax = offsetMax;
 
             var img = go.GetComponent<Image>();
-            if (withSprite && ActiveCatalog != null && ActiveCatalog.UiPanelCream != null)
+            if (withSprite)
             {
-                img.sprite = ActiveCatalog.UiPanelCream;
+                img.sprite = UiShapes.Panel;
                 img.type = Image.Type.Sliced;
-                img.color = bgColor;
             }
-            else
-            {
-                img.color = bgColor;
-            }
+            img.color = bgColor;
             return rt;
         }
 
@@ -102,48 +80,86 @@ namespace BeforeTheTide.UI
             return tmp;
         }
 
-        public static Button CreateButton(string name, Transform parent, string label, TMP_FontAsset font, float fontSize, Color bgColor, Color textColor, UnityEngine.Events.UnityAction onClick, Sprite overrideSprite = null)
+        public static Button CreateButton(string name, Transform parent, string label, TMP_FontAsset font, float fontSize, Color bgColor, Color textColor, UnityEngine.Events.UnityAction onClick, bool clickSound = true)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(UiButtonFeel));
             go.transform.SetParent(parent, false);
             var img = go.GetComponent<Image>();
-
-            Sprite chosen = overrideSprite != null ? overrideSprite : PickButtonSprite(bgColor);
-            if (chosen != null)
-            {
-                img.sprite = chosen;
-                img.type = Image.Type.Sliced;
-                img.color = Color.white;
-            }
-            else
-            {
-                img.color = bgColor;
-            }
+            img.sprite = UiShapes.Button;
+            img.type = Image.Type.Sliced;
+            img.color = bgColor;
 
             var btn = go.GetComponent<Button>();
             var cb = btn.colors;
             cb.normalColor = Color.white;
-            cb.highlightedColor = new Color(1.06f, 1.04f, 0.96f, 1f);
-            cb.pressedColor = new Color(0.84f, 0.82f, 0.78f, 1f);
-            cb.disabledColor = new Color(0.75f, 0.75f, 0.75f, 0.62f);
+            cb.selectedColor = Color.white;
+            cb.highlightedColor = Color.white;
+            cb.pressedColor = new Color(0.90f, 0.88f, 0.84f, 1f);
+            cb.disabledColor = new Color(0.82f, 0.82f, 0.82f, 0.55f);
+            cb.fadeDuration = UiTheme.Instant;
             btn.colors = cb;
+            // Keyboard focus would leave a clicked tool "selected" and let Space press it again
+            btn.navigation = new Navigation { mode = Navigation.Mode.None };
 
+            if (clickSound) btn.onClick.AddListener(() => AudioManager.Instance?.PlayUiClick());
             if (onClick != null) btn.onClick.AddListener(onClick);
 
             var txt = CreateText("Label", go.transform, label, font, fontSize, textColor, TextAlignmentOptions.Center, false);
-            txt.rectTransform.offsetMin = new Vector2(6f, 4f);
-            txt.rectTransform.offsetMax = new Vector2(-6f, -2f);
+            txt.rectTransform.offsetMin = new Vector2(8f, 6f);
+            txt.rectTransform.offsetMax = new Vector2(-8f, 0f);
             return btn;
         }
 
-        private static Sprite PickButtonSprite(Color c)
+        /// <summary>Icon from the catalog, or null when the catalog has none.</summary>
+        public static Image CreateIcon(string iconId, Transform parent, float size, Vector2 anchor, Vector2 pos)
         {
-            if (ActiveCatalog == null) return null;
-            if (c.r > 0.80f && c.g < 0.40f) return ActiveCatalog.UiBtnRed;
-            if (c.r > 0.85f && c.g > 0.68f && c.b < 0.42f) return ActiveCatalog.UiBtnYellow;
-            if (c.g > 0.62f && c.r < 0.45f) return ActiveCatalog.UiBtnGreen;
-            if (c.b > 0.58f && c.r < 0.45f) return ActiveCatalog.UiBtnBlue;
-            return ActiveCatalog.UiBtnGrey != null ? ActiveCatalog.UiBtnGrey : ActiveCatalog.UiPanelSand;
+            Sprite sprite = ActiveCatalog != null ? ActiveCatalog.GetIcon(iconId) : null;
+            if (sprite == null) return null;
+            var go = new GameObject("Icon_" + iconId, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = anchor;
+            rt.anchorMax = anchor;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = new Vector2(size, size);
+            var img = go.GetComponent<Image>();
+            img.sprite = sprite;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            return img;
+        }
+
+        /// <summary>Round-ended gauge. Drive it with <see cref="SetBar"/>.</summary>
+        public static Image CreateBar(string name, Transform parent, Color track, Color fill, out RectTransform trackRt)
+        {
+            var bg = new GameObject(name, typeof(RectTransform), typeof(Image));
+            bg.transform.SetParent(parent, false);
+            trackRt = bg.GetComponent<RectTransform>();
+            var bgImg = bg.GetComponent<Image>();
+            bgImg.sprite = UiShapes.Pill;
+            bgImg.type = Image.Type.Sliced;
+            bgImg.color = track;
+            bgImg.raycastTarget = false;
+
+            var go = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(bg.transform, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            var img = go.GetComponent<Image>();
+            img.sprite = UiShapes.Pill;
+            img.type = Image.Type.Sliced;
+            img.color = fill;
+            img.raycastTarget = false;
+            return img;
+        }
+
+        public static void SetBar(Image fill, float value01)
+        {
+            fill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(value01), 1f);
+            fill.enabled = value01 > 0.005f;
         }
 
         public static TMP_InputField CreateInputField(string name, Transform parent, string placeholderText, TMP_FontAsset font, bool isPassword = false)
@@ -151,11 +167,8 @@ namespace BeforeTheTide.UI
             var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(TMP_InputField));
             go.transform.SetParent(parent, false);
             var img = go.GetComponent<Image>();
-            if (ActiveCatalog != null && ActiveCatalog.UiBarBg != null)
-            {
-                img.sprite = ActiveCatalog.UiBarBg;
-                img.type = Image.Type.Sliced;
-            }
+            img.sprite = UiShapes.Panel;
+            img.type = Image.Type.Sliced;
             img.color = Color.white;
 
             var textArea = new GameObject("TextArea", typeof(RectTransform), typeof(RectMask2D));
@@ -166,15 +179,15 @@ namespace BeforeTheTide.UI
             taRt.offsetMin = new Vector2(10f, 4f);
             taRt.offsetMax = new Vector2(-10f, -4f);
 
-            var placeholder = CreateText("Placeholder", textArea.transform, placeholderText, font, 18f, new Color(0.55f, 0.55f, 0.55f), TextAlignmentOptions.MidlineLeft, false);
-            var inputTxt = CreateText("Text", textArea.transform, "", font, 18f, NavyInk, TextAlignmentOptions.MidlineLeft, false);
+            var placeholder = CreateText("Placeholder", textArea.transform, placeholderText, font, UiTheme.Body, UiTheme.InkSoft, TextAlignmentOptions.MidlineLeft, false);
+            var inputTxt = CreateText("Text", textArea.transform, "", font, UiTheme.Body, UiTheme.Ink, TextAlignmentOptions.MidlineLeft, false);
 
             var field = go.GetComponent<TMP_InputField>();
             field.textViewport = taRt;
             field.textComponent = inputTxt;
             field.placeholder = placeholder;
             field.fontAsset = font;
-            field.pointSize = 18f;
+            field.pointSize = UiTheme.Body;
             if (isPassword) field.contentType = TMP_InputField.ContentType.Password;
             return field;
         }
