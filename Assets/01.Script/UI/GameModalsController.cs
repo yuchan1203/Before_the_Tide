@@ -73,7 +73,7 @@ namespace BeforeTheTide.UI
                 _settlementTitle.color = UiTheme.DangerInk;
                 SetRow(n++, $"막아 낸 파도  {s.WavesCleared}/{s.TotalWaves}");
                 SetRow(n++, $"버틴 시간  {sec}초");
-                SetRow(n++, "유리조개로 강해져서 다시 막아 봐요!");
+                SetRow(n++, "바다유리로 강해져서 다시 막아 봐요!");
                 _nextLabel.text = "다시 도전";
             }
             for (int i = n; i < MaxRows; i++) _rows[i].gameObject.SetActive(false);
