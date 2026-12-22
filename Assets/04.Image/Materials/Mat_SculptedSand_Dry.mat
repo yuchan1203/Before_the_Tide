@@ -29,15 +29,17 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _RimStrength: 0.14
+    - _GroundShade: 0.26
+    - _RimStrength: 0.16
+    - _SandDetail: 0
     - _ShadowSmoothness: 0.09
     - _ShadowThreshold: 0.1
-    - _StripeStrength: 0.055
-    - _TopBoost: 0.08
+    - _StripeStrength: 0.045
+    - _TopBoost: 0.12
     - _UseBaseMap: 0
     - _UseVertexColor: 0
     m_Colors:
-    - _BaseColor: {r: 0.91764706, g: 0.8352941, b: 0.6509804, a: 1}
+    - _BaseColor: {r: 0.8784314, g: 0.7176471, b: 0.49411765, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _RimColor: {r: 1, g: 0.96, b: 0.85, a: 1}
     - _ShadowTint: {r: 0.72, g: 0.56, b: 0.37, a: 1}

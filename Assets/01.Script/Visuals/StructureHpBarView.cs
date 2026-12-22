@@ -65,8 +65,8 @@ namespace BeforeTheTide.Visuals
             var bar = new GameObject("HpBar");
             bar.transform.SetParent(parent, false);
             float y = Mathf.Max(
-                isCore ? 1.12f : 0.75f,
-                cell.StructureHeightCm * cmToWorldY + (isCore ? 0.92f : 0.65f));
+                isCore ? 1.78f : 0.75f,
+                cell.StructureHeightCm * cmToWorldY + (isCore ? 1.30f : 0.65f));
             bar.transform.localPosition = new Vector3(0f, y, 0f);
 
             ProceduralMeshFactory.CreatePart("Bg", PrimitiveType.Cube, bar.transform, Vector3.zero, new Vector3(w, hBar, 0.04f), BgColor, sandMat);

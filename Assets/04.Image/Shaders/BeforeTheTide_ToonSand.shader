@@ -14,6 +14,8 @@ Shader "BeforeTheTide/ToonSand"
         _ShadowThreshold("Shadow Threshold", Range(-0.5, 0.5)) = 0.10
         _ShadowSmoothness("Shadow Smoothness", Range(0.01, 0.3)) = 0.09
         [HDR] _EmissionColor("Emission Color", Color) = (0, 0, 0, 0)
+        _SandDetail("Beach Ground Detail", Float) = 0.0
+        _GroundShade("Ground Contact Shade", Range(0, 0.6)) = 0.0
     }
 
     SubShader
@@ -62,7 +64,32 @@ Shader "BeforeTheTide/ToonSand"
                 half _ShadowThreshold;
                 half _ShadowSmoothness;
                 half4 _EmissionColor;
+                half _SandDetail;
+                half _GroundShade;
             CBUFFER_END
+
+            // Set by TerrainMeshBuilder / PlacementPreview. Zero outside GameScene.
+            float _BttShoreSlope;
+            half _BttGridAlpha;
+
+            float Hash21(float2 p)
+            {
+                p = frac(p * float2(123.34, 345.45));
+                p += dot(p, p + 34.345);
+                return frac(p.x * p.y);
+            }
+
+            float ValueNoise(float2 p)
+            {
+                float2 i = floor(p);
+                float2 f = frac(p);
+                f = f * f * (3.0 - 2.0 * f);
+                float a = Hash21(i);
+                float b = Hash21(i + float2(1, 0));
+                float c = Hash21(i + float2(0, 1));
+                float d = Hash21(i + float2(1, 1));
+                return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
+            }
 
             struct Attributes
             {
@@ -115,6 +142,36 @@ Shader "BeforeTheTide/ToonSand"
                 {
                     half4 texCol = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
                     albedo *= texCol.rgb;
+                }
+
+                if (_SandDetail > 0.5h)
+                {
+                    // Continuous beach: broad patches, fine grain and faint wind ripples
+                    float2 xz = input.positionWS.xz;
+                    half up = saturate(normalWS.y);
+                    half patchN = ValueNoise(xz * 0.33) - 0.5h;
+                    half grain = ValueNoise(xz * 17.0) - 0.5h;
+                    half warp = ValueNoise(xz * 0.6 + 11.3);
+                    half ripple = sin((xz.y * 1.9 + xz.x * 0.7 + warp * 5.0) * 3.1);
+                    half dry = saturate((albedo.b - 0.14h) * 4.0h);
+                    albedo *= 1.0h + (patchN * 0.10h + grain * 0.075h + ripple * 0.012h * dry) * up;
+
+                    // Land outside the playable beach is slightly calmer
+                    albedo = lerp(albedo * half3(0.90h, 0.90h, 0.92h), albedo, input.color.a);
+
+                    // Grid only while placing structures
+                    float2 g = abs(frac(xz - 0.5) - 0.5);
+                    half gridLine = 1.0h - smoothstep(0.018h, 0.040h, (half)min(g.x, g.y));
+                    albedo = lerp(albedo, albedo * half3(0.62h, 0.52h, 0.42h), gridLine * _BttGridAlpha * up * step(0.95h, input.color.a));
+                }
+                else if (_GroundShade > 0.001h)
+                {
+                    // Darken the foot of anything standing on the sand so it reads as planted
+                    float groundY = _BttShoreSlope * (input.positionWS.z - 0.5);
+                    half lift = saturate((input.positionWS.y - groundY) * 1.7);
+                    albedo *= lerp(1.0h - _GroundShade, 1.0h, lift);
+                    // Sides a step darker than tops: forms stay readable even in full sun
+                    albedo *= lerp(1.0h - _GroundShade * 0.55h, 1.0h, smoothstep(0.35h, 0.80h, normalWS.y));
                 }
 
                 // Subtle bucket-mold horizontal stripes on sculpted sand vertical faces

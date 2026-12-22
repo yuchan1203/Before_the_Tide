@@ -35,6 +35,8 @@ namespace BeforeTheTide.Visuals
 
         private readonly List<BoatActor> _boats = new List<BoatActor>(8);
         private readonly List<BuoyActor> _buoys = new List<BuoyActor>(6);
+        private static readonly Color MarkerCloth = new Color(1f, 0.965f, 0.894f);
+        private MaterialPropertyBlock _markerProps;
         private float _seaLevelY;
 
         public void Initialize(VisualAssetCatalogSO catalog, BeachGrid grid, Transform envRoot)
@@ -214,8 +216,14 @@ namespace BeforeTheTide.Visuals
 
             for (int i = 0; i < corners.Length; i++)
             {
-                SpawnStatic(_catalog.FlagPrefab, corners[i], i * 90f, 0.78f, _boundaryRoot);
+                SpawnStatic(_catalog.FlagPrefab, corners[i], i * 90f, 0.62f, _boundaryRoot);
             }
+            // Red is reserved for the core castle, so beach markers fly plain cloth
+            _markerProps ??= new MaterialPropertyBlock();
+            _markerProps.SetColor("_BaseColor", MarkerCloth);
+            _markerProps.SetColor("_EmissionColor", Color.black);
+            foreach (var r in _boundaryRoot.GetComponentsInChildren<Renderer>())
+                r.SetPropertyBlock(_markerProps);
             RefreshTierDecor();
         }
 

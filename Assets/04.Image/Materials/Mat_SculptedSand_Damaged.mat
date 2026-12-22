@@ -29,7 +29,9 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _GroundShade: 0.34
     - _RimStrength: 0.08
+    - _SandDetail: 0
     - _ShadowSmoothness: 0.09
     - _ShadowThreshold: 0.1
     - _StripeStrength: 0.08
@@ -37,8 +39,8 @@ Material:
     - _UseBaseMap: 0
     - _UseVertexColor: 0
     m_Colors:
-    - _BaseColor: {r: 0.60784316, g: 0.44705883, b: 0.27450982, a: 1}
-    - _EmissionColor: {r: 0.12, g: 0.02, b: 0.01, a: 1}
+    - _BaseColor: {r: 0.56078434, g: 0.37254903, b: 0.23529412, a: 1}
+    - _EmissionColor: {r: 0.1, g: 0.01, b: 0.01, a: 1}
     - _RimColor: {r: 1, g: 0.96, b: 0.85, a: 1}
     - _ShadowTint: {r: 0.72, g: 0.56, b: 0.37, a: 1}
   m_BuildTextureStacks: []

@@ -1,23 +1,33 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BeforeTheTide.Grid
 {
     /// <summary>
-    /// Builds a single low-poly mesh for the 40x24 beach grid with pre-allocated arrays (zero GC).
-    /// Each cell has a top quad and 4 skirt/side quads so trenches and steps look crisp.
+    /// Builds a single mesh for the 40x24 beach grid with pre-allocated arrays (zero GC).
+    /// Untouched sand is one continuous slope: the top quad follows the beach gradient, so side quads
+    /// collapse to nothing and only dug cells show an edge (Docs/09 rule 3-1).
     /// Total vertices: 960 * 20 = 19,200 (fits cleanly in 16-bit index buffer for WebGL2).
     /// </summary>
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider))]
     public class TerrainMeshBuilder : MonoBehaviour
     {
-        [SerializeField] private Color _drySandColor = new Color(0.914f, 0.835f, 0.659f, 1f); // #E9D5A8
-        [SerializeField] private Color _wetSandColor = new Color(0.784f, 0.635f, 0.431f, 1f); // #C8A26E
-        [SerializeField] private Color _trenchColor = new Color(0.62f, 0.49f, 0.34f, 1f);
-        [SerializeField] private Color _lockedSandColor = new Color(0.73f, 0.66f, 0.54f, 1f);
-        [SerializeField] private Color _boundaryTint = new Color(0.93f, 0.80f, 0.54f, 1f);
-        [SerializeField] private Color _previewFoamColor = new Color(1f, 1f, 1f, 1f);
-        [SerializeField] private Color _previewBandColor = new Color(0.84f, 0.96f, 0.98f, 1f);
-        [SerializeField] private Color _previewWeakSpotColor = new Color(0.91f, 0.28f, 0.23f, 1f);
+        [SerializeField] private Color _drySand = new Color(0.949f, 0.875f, 0.706f, 1f);  // #F2DFB4
+        [SerializeField] private Color _wetSand = new Color(0.776f, 0.616f, 0.416f, 1f);  // #C69D6A
+        [SerializeField] private Color _seabedSand = new Color(0.60f, 0.56f, 0.44f, 1f);
+        [SerializeField] private Color _trenchTint = new Color(0.60f, 0.44f, 0.28f, 1f);
+        [SerializeField] private Color _floodPreview = new Color(0.45f, 0.78f, 0.86f, 1f);
+        [SerializeField] private Color _floodPreviewEdge = Color.white;
+        [SerializeField] private Color _weakSpot = new Color(0.91f, 0.28f, 0.23f, 1f);
+
+        private static readonly int SandDetailId = Shader.PropertyToID("_SandDetail");
+        private static readonly int ShoreSlopeId = Shader.PropertyToID("_BttShoreSlope");
+
+        private const int VertsPerCell = 20;
+        private const int TrisPerCell = 30; // 5 quads * 2 tris * 3 indices
+        private const float ApronSide = 18f;
+        private const float ApronSea = 12f;
+        private const float ApronBack = 16f;
 
         private BeachGrid _grid;
         private Mesh _mesh;
@@ -28,9 +38,12 @@ namespace BeforeTheTide.Grid
         private int[] _triangles;
         private bool _initialized;
 
-        private const int VertsPerCell = 20;
-        private const int TrisPerCell = 30; // 5 quads * 2 tris * 3 indices
-        private const float SkirtBottomY = -1.2f;
+        // Per-corner averages (Width+1 x Height+1) keep wetness and previews smooth between cells
+        private float[] _cornerWet;
+        private float[] _cornerFlood;
+        private float[] _cornerEdge;
+        private float[] _cornerActive;
+        private float[] _floorY;
 
         public void Initialize(BeachGrid grid, Material sandMaterial)
         {
@@ -46,11 +59,23 @@ namespace BeforeTheTide.Grid
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = true;
 
+            var groundProps = new MaterialPropertyBlock();
+            groundProps.SetFloat(SandDetailId, 1f);
+            mr.SetPropertyBlock(groundProps);
+            Shader.SetGlobalFloat(ShoreSlopeId, _grid.SlopeCmPerRow * _grid.CmToWorldY);
+
             int count = _grid.CellCount;
             _vertices = new Vector3[count * VertsPerCell];
             _normals = new Vector3[count * VertsPerCell];
             _colors = new Color32[count * VertsPerCell];
             _triangles = new int[count * TrisPerCell];
+
+            int corners = (_grid.Width + 1) * (_grid.Height + 1);
+            _cornerWet = new float[corners];
+            _cornerFlood = new float[corners];
+            _cornerEdge = new float[corners];
+            _cornerActive = new float[corners];
+            _floorY = new float[count];
 
             BuildStaticTopology();
 
@@ -61,7 +86,13 @@ namespace BeforeTheTide.Grid
             _mesh.MarkDynamic();
             RebuildMesh(true);
             mf.sharedMesh = _mesh;
+            BuildApron(mr.sharedMaterial, groundProps);
             _initialized = true;
+        }
+
+        private void OnDestroy()
+        {
+            Shader.SetGlobalFloat(ShoreSlopeId, 0f);
         }
 
         private void BuildStaticTopology()
@@ -94,16 +125,24 @@ namespace BeforeTheTide.Grid
 
         public void RebuildMesh(bool updateCollider = false)
         {
-            if (_grid == null) return;
-            if (_mesh == null)
-            {
-                _mesh = new Mesh { name = "BeachTerrainMesh" };
-                _mesh.MarkDynamic();
-            }
+            if (_grid == null || _mesh == null) return;
 
             float cmToY = _grid.CmToWorldY;
+            float halfRise = _grid.SlopeCmPerRow * cmToY * 0.5f;
             int w = _grid.Width;
             int h = _grid.Height;
+
+            for (int i = 0; i < _grid.CellCount; i++)
+            {
+                ref Cell c = ref _grid.Cells[i];
+                _floorY[i] = (c.CellFloorCm + (c.HasRuins && !c.IsStandingStructure ? c.RuinsHeightCm : 0f)) * cmToY;
+            }
+            ComputeCorners(w, h);
+
+            // Dug walls are damp and darken toward the bottom
+            Color wall = Color.Lerp(_wetSand, _trenchTint, 0.35f);
+            Color32 wallTop = wall;
+            Color32 wallLow = new Color(wall.r * 0.70f, wall.g * 0.66f, wall.b * 0.62f, 1f);
 
             for (int y = 0; y < h; y++)
             {
@@ -112,56 +151,65 @@ namespace BeforeTheTide.Grid
                     int idx = _grid.Index(x, y);
                     ref Cell cell = ref _grid.Cells[idx];
 
-                    float topY = (cell.CellFloorCm + (cell.HasRuins && !cell.IsStandingStructure ? cell.RuinsHeightCm : 0f)) * cmToY;
+                    float sY = _floorY[idx] - halfRise;
+                    float nY = _floorY[idx] + halfRise;
                     float x0 = x;
                     float x1 = x + 1f;
                     float z0 = y;
                     float z1 = y + 1f;
 
-                    float southY = y > 0 ? Mathf.Min(topY, _grid.Cells[_grid.Index(x, y - 1)].CellFloorCm * cmToY) : SkirtBottomY;
-                    float northY = y < h - 1 ? Mathf.Min(topY, _grid.Cells[_grid.Index(x, y + 1)].CellFloorCm * cmToY) : SkirtBottomY;
-                    float westY = x > 0 ? Mathf.Min(topY, _grid.Cells[_grid.Index(x - 1, y)].CellFloorCm * cmToY) : SkirtBottomY;
-                    float eastY = x < w - 1 ? Mathf.Min(topY, _grid.Cells[_grid.Index(x + 1, y)].CellFloorCm * cmToY) : SkirtBottomY;
+                    // Bottom of each side = the neighbour's matching edge, so equal ground gives a zero-height side
+                    float southY = y > 0 ? Mathf.Min(sY, _floorY[idx - w] + halfRise) : sY;
+                    float northY = y < h - 1 ? Mathf.Min(nY, _floorY[idx + w] - halfRise) : nY;
+                    float westDrop = x > 0 ? Mathf.Min(0f, _floorY[idx - 1] - _floorY[idx]) : 0f;
+                    float eastDrop = x < w - 1 ? Mathf.Min(0f, _floorY[idx + 1] - _floorY[idx]) : 0f;
 
                     int vb = idx * VertsPerCell;
 
                     // Top quad (0,1,2,3 = SW, SE, NW, NE)
-                    _vertices[vb + 0] = new Vector3(x0, topY, z0);
-                    _vertices[vb + 1] = new Vector3(x1, topY, z0);
-                    _vertices[vb + 2] = new Vector3(x0, topY, z1);
-                    _vertices[vb + 3] = new Vector3(x1, topY, z1);
+                    _vertices[vb + 0] = new Vector3(x0, sY, z0);
+                    _vertices[vb + 1] = new Vector3(x1, sY, z0);
+                    _vertices[vb + 2] = new Vector3(x0, nY, z1);
+                    _vertices[vb + 3] = new Vector3(x1, nY, z1);
 
                     // South face (-Z)
                     _vertices[vb + 4] = new Vector3(x0, southY, z0);
                     _vertices[vb + 5] = new Vector3(x1, southY, z0);
-                    _vertices[vb + 6] = new Vector3(x0, topY, z0);
-                    _vertices[vb + 7] = new Vector3(x1, topY, z0);
+                    _vertices[vb + 6] = new Vector3(x0, sY, z0);
+                    _vertices[vb + 7] = new Vector3(x1, sY, z0);
 
                     // North face (+Z)
                     _vertices[vb + 8] = new Vector3(x1, northY, z1);
                     _vertices[vb + 9] = new Vector3(x0, northY, z1);
-                    _vertices[vb + 10] = new Vector3(x1, topY, z1);
-                    _vertices[vb + 11] = new Vector3(x0, topY, z1);
+                    _vertices[vb + 10] = new Vector3(x1, nY, z1);
+                    _vertices[vb + 11] = new Vector3(x0, nY, z1);
 
                     // West face (-X)
-                    _vertices[vb + 12] = new Vector3(x0, westY, z1);
-                    _vertices[vb + 13] = new Vector3(x0, westY, z0);
-                    _vertices[vb + 14] = new Vector3(x0, topY, z1);
-                    _vertices[vb + 15] = new Vector3(x0, topY, z0);
+                    _vertices[vb + 12] = new Vector3(x0, nY + westDrop, z1);
+                    _vertices[vb + 13] = new Vector3(x0, sY + westDrop, z0);
+                    _vertices[vb + 14] = new Vector3(x0, nY, z1);
+                    _vertices[vb + 15] = new Vector3(x0, sY, z0);
 
                     // East face (+X)
-                    _vertices[vb + 16] = new Vector3(x1, eastY, z0);
-                    _vertices[vb + 17] = new Vector3(x1, eastY, z1);
-                    _vertices[vb + 18] = new Vector3(x1, topY, z0);
-                    _vertices[vb + 19] = new Vector3(x1, topY, z1);
+                    _vertices[vb + 16] = new Vector3(x1, sY + eastDrop, z0);
+                    _vertices[vb + 17] = new Vector3(x1, nY + eastDrop, z1);
+                    _vertices[vb + 18] = new Vector3(x1, sY, z0);
+                    _vertices[vb + 19] = new Vector3(x1, nY, z1);
 
-                    // Vertex colors
-                    Color col = ComputeCellColor(ref cell);
-                    Color32 topCol = col;
-                    Color32 sideCol = new Color(col.r * 0.88f, col.g * 0.85f, col.b * 0.80f, 1f);
+                    int corner = y * (w + 1) + x;
+                    _colors[vb + 0] = CornerColor(ref cell, corner);
+                    _colors[vb + 1] = CornerColor(ref cell, corner + 1);
+                    _colors[vb + 2] = CornerColor(ref cell, corner + w + 1);
+                    _colors[vb + 3] = CornerColor(ref cell, corner + w + 2);
 
-                    for (int k = 0; k < 4; k++) _colors[vb + k] = topCol;
-                    for (int k = 4; k < 20; k++) _colors[vb + k] = sideCol;
+                    for (int q = 1; q < 5; q++)
+                    {
+                        int qv = vb + q * 4;
+                        _colors[qv + 0] = wallLow;
+                        _colors[qv + 1] = wallLow;
+                        _colors[qv + 2] = wallTop;
+                        _colors[qv + 3] = wallTop;
+                    }
                 }
             }
 
@@ -183,52 +231,111 @@ namespace BeforeTheTide.Grid
             _grid.IsTerrainDirty = false;
         }
 
-        private Color ComputeCellColor(ref Cell cell)
+        private void ComputeCorners(int w, int h)
         {
-            bool active = _grid.IsActiveCell(cell.X, cell.Y);
+            for (int cy = 0; cy <= h; cy++)
+            {
+                for (int cx = 0; cx <= w; cx++)
+                {
+                    float wet = 0f, flood = 0f, edge = 0f, active = 0f;
+                    int n = 0;
+                    for (int dy = -1; dy <= 0; dy++)
+                    {
+                        for (int dx = -1; dx <= 0; dx++)
+                        {
+                            int x = cx + dx;
+                            int y = cy + dy;
+                            if (!_grid.InBounds(x, y)) continue;
+                            ref Cell c = ref _grid.Cells[_grid.Index(x, y)];
+                            wet += Mathf.Clamp01(c.Wetness);
+                            if (c.PreviewFlooded) flood += 1f;
+                            if (c.PreviewEdge) edge += 1f;
+                            if (_grid.IsActiveCell(x, y)) active += 1f;
+                            n++;
+                        }
+                    }
+                    int i = cy * (w + 1) + cx;
+                    float inv = 1f / n;
+                    _cornerWet[i] = cy == 0 ? 1f : wet * inv;
+                    _cornerFlood[i] = flood * inv;
+                    _cornerEdge[i] = edge * inv;
+                    _cornerActive[i] = active * inv;
+                }
+            }
+        }
 
-            // Deterministic tiny cell variation for natural beach sand look
-            int hash = (cell.X * 73856093) ^ (cell.Y * 19349663);
-            float noise = ((hash & 255) / 255f - 0.5f) * 0.045f;
+        private Color32 CornerColor(ref Cell cell, int corner)
+        {
+            Color c = Color.Lerp(_drySand, _wetSand, _cornerWet[corner]);
+            if (cell.IsTrenchOrDrain) c = Color.Lerp(c, _trenchTint, 0.75f);
 
-            Color c = Color.Lerp(_drySandColor, _wetSandColor, Mathf.Clamp01(cell.Wetness));
-            if (cell.IsTrenchOrDrain)
-            {
-                c = Color.Lerp(c, _trenchColor, 0.72f);
-            }
-            if ((cell.X + cell.Y) % 2 == 0)
-            {
-                noise += 0.012f;
-            }
-            c.r = Mathf.Clamp01(c.r + noise);
-            c.g = Mathf.Clamp01(c.g + noise * 0.9f);
-            c.b = Mathf.Clamp01(c.b + noise * 0.7f);
+            // The forecast is a soft sheet of water with a white rim; weak spots stay hard-edged so they pop
+            c = Color.Lerp(c, _floodPreview, _cornerFlood[corner] * 0.62f);
+            c = Color.Lerp(c, _floodPreviewEdge, _cornerEdge[corner] * 0.85f);
+            if (cell.PreviewWeakSpot) c = Color.Lerp(c, _weakSpot, 0.88f);
 
-            if (!active)
-            {
-                c = Color.Lerp(c, _lockedSandColor, 0.42f);
-            }
-            else if (cell.X == _grid.ActiveMinX || cell.X == _grid.ActiveMaxX || cell.Y == _grid.ActiveMaxY)
-            {
-                c = Color.Lerp(c, _boundaryTint, 0.22f);
-            }
-
-            // Wave preview weak spot & white stripe (accessible without color-only distinction)
-            if (cell.PreviewWeakSpot)
-            {
-                c = Color.Lerp(c, _previewWeakSpotColor, 0.90f);
-            }
-            else if (cell.PreviewEdge)
-            {
-                c = Color.Lerp(c, _previewFoamColor, 0.85f);
-            }
-            else if (cell.PreviewFlooded)
-            {
-                bool stripe = ((cell.X + cell.Y) & 1) == 0;
-                c = Color.Lerp(c, stripe ? _previewFoamColor : _previewBandColor, stripe ? 0.52f : 0.28f);
-            }
-
+            c.a = _cornerActive[corner];
             return c;
+        }
+
+        /// <summary>
+        /// Static sand around the grid: runs down under the sea in front and out past the screen edges.
+        /// </summary>
+        private void BuildApron(Material mat, MaterialPropertyBlock props)
+        {
+            float w = _grid.Width;
+            float h = _grid.Height;
+            float[] xs = { -ApronSide, 0f, w, w + ApronSide };
+            float[] zs = { -ApronSea, -3f, 0f, 1f, h, h + ApronBack };
+            float rise = _grid.SlopeCmPerRow * _grid.CmToWorldY;
+
+            var verts = new Vector3[xs.Length * zs.Length];
+            var normals = new Vector3[verts.Length];
+            var colors = new Color32[verts.Length];
+            for (int j = 0; j < zs.Length; j++)
+            {
+                Color c = j == 0 ? _seabedSand
+                    : j == 1 ? Color.Lerp(_wetSand, _seabedSand, 0.5f)
+                    : j == 2 ? _wetSand
+                    : j == 3 ? Color.Lerp(_drySand, _wetSand, 0.32f)
+                    : _drySand;
+                c.a = 0f;
+                for (int i = 0; i < xs.Length; i++)
+                {
+                    int v = j * xs.Length + i;
+                    verts[v] = new Vector3(xs[i], rise * (zs[j] - 0.5f), zs[j]);
+                    normals[v] = Vector3.up;
+                    colors[v] = c;
+                }
+            }
+
+            var tris = new List<int>();
+            for (int j = 0; j < zs.Length - 1; j++)
+            {
+                for (int i = 0; i < xs.Length - 1; i++)
+                {
+                    bool insideGrid = i == 1 && (j == 2 || j == 3);
+                    if (insideGrid) continue;
+                    int v = j * xs.Length + i;
+                    tris.Add(v); tris.Add(v + xs.Length); tris.Add(v + 1);
+                    tris.Add(v + xs.Length); tris.Add(v + xs.Length + 1); tris.Add(v + 1);
+                }
+            }
+
+            var mesh = new Mesh { name = "BeachApronMesh" };
+            mesh.vertices = verts;
+            mesh.normals = normals;
+            mesh.colors32 = colors;
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds();
+
+            var go = new GameObject("BeachApron", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(transform, false);
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.SetPropertyBlock(props);
         }
 
         private void LateUpdate()

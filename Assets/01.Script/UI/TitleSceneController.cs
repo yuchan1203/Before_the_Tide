@@ -19,6 +19,8 @@ namespace BeforeTheTide.UI
         public Material OceanWaterMaterial;
         public Transform DioramaRoot;
 
+        private const float IslandRadius = 4.1f;
+
         private Button _startButton;
         private TextMeshProUGUI _statusText;
         private AudioManager _audio;
@@ -46,8 +48,7 @@ namespace BeforeTheTide.UI
         {
             if (DioramaRoot == null) return;
 
-            var island = ProceduralMeshFactory.CreatePart("Island", PrimitiveType.Cylinder, DioramaRoot, new Vector3(0f, -0.32f, 0.2f), new Vector3(8.2f, 0.36f, 6.2f), ProceduralMeshFactory.DrySand, ToonSandMaterial);
-            island.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            BuildIsland();
 
             if (VisualCatalog != null && VisualCatalog.TowerBasePrefab != null)
             {
@@ -93,7 +94,55 @@ namespace BeforeTheTide.UI
             water.transform.SetParent(DioramaRoot, false);
             water.transform.localPosition = new Vector3(0f, -0.18f, -1.0f);
             water.transform.localScale = new Vector3(9f, 1f, 7f);
-            if (OceanWaterMaterial != null) water.GetComponent<MeshRenderer>().sharedMaterial = OceanWaterMaterial;
+            var oceanRenderer = water.GetComponent<MeshRenderer>();
+            if (OceanWaterMaterial != null) oceanRenderer.sharedMaterial = OceanWaterMaterial;
+            var props = new MaterialPropertyBlock();
+            props.SetVector("_Island", new Vector4(IslandRadius, IslandRadius, 0f, 0f));
+            oceanRenderer.SetPropertyBlock(props);
+        }
+
+        /// <summary>Round sandbar that slopes under the water, so the ocean shader can lap at its edge.</summary>
+        private void BuildIsland()
+        {
+            const int seg = 56;
+            float[] radius = { 0f, 3.3f, 3.75f, IslandRadius, 6.4f };
+            float[] height = { 0.04f, 0.04f, -0.05f, -0.17f, -1.0f };
+            var dry = new Color(0.949f, 0.875f, 0.706f, 1f);
+            var wet = new Color(0.776f, 0.616f, 0.416f, 1f);
+            Color[] tone = { dry, dry, Color.Lerp(dry, wet, 0.35f), wet, wet };
+
+            var verts = new Vector3[radius.Length * (seg + 1)];
+            var normals = new Vector3[verts.Length];
+            var colors = new Color[verts.Length];
+            var tris = new int[(radius.Length - 1) * seg * 6];
+            int ti = 0;
+            for (int r = 0; r < radius.Length; r++)
+            {
+                for (int s = 0; s <= seg; s++)
+                {
+                    float a = s * Mathf.PI * 2f / seg;
+                    int v = r * (seg + 1) + s;
+                    verts[v] = new Vector3(Mathf.Sin(a) * radius[r], height[r], Mathf.Cos(a) * radius[r]);
+                    normals[v] = Vector3.up;
+                    colors[v] = tone[r];
+                    if (r == radius.Length - 1 || s == seg) continue;
+                    int n = v + seg + 1;
+                    tris[ti++] = v; tris[ti++] = n; tris[ti++] = v + 1;
+                    tris[ti++] = v + 1; tris[ti++] = n; tris[ti++] = n + 1;
+                }
+            }
+
+            var mesh = new Mesh { name = "TitleIslandMesh", vertices = verts, normals = normals, colors = colors, triangles = tris };
+            mesh.RecalculateBounds();
+            var go = new GameObject("Island", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(DioramaRoot, false);
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = ToonSandMaterial;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var props = new MaterialPropertyBlock();
+            props.SetFloat("_SandDetail", 1f);
+            mr.SetPropertyBlock(props);
         }
 
         private static void Spawn(GameObject prefab, Transform parent, Vector3 pos, float yaw, float scale, Material overrideMat)

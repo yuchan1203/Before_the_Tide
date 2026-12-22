@@ -62,19 +62,19 @@ namespace BeforeTheTide.Editor
         private static void BakeMaterials(VisualAssetCatalogSO cat)
         {
             cat.TerrainSandMat = MakeSandMat("Mat_ToonSand.mat", Color.white, true, null, 0.03f, 0.06f, 0.08f, Color.black);
-            cat.SculptedSandDryMat = MakeSandMat("Mat_SculptedSand_Dry.mat", Hex("#EAD5A6"), false, null, 0.055f, 0.08f, 0.14f, Color.black);
-            cat.SculptedSandWetMat = MakeSandMat("Mat_SculptedSand_Wet.mat", Hex("#CCA46F"), false, null, 0.060f, 0.07f, 0.15f, Color.black);
-            cat.SculptedSandGoldMat = MakeSandMat("Mat_SculptedSand_Gold.mat", Hex("#F2CF78"), false, null, 0.055f, 0.10f, 0.20f, new Color(0.18f, 0.11f, 0.02f));
-            cat.SculptedSandDamagedMat = MakeSandMat("Mat_SculptedSand_Damaged.mat", Hex("#9B7246"), false, null, 0.08f, 0.04f, 0.08f, new Color(0.12f, 0.02f, 0.01f));
+            cat.SculptedSandDryMat = MakeSandMat("Mat_SculptedSand_Dry.mat", Hex("#E0B77E"), false, null, 0.045f, 0.12f, 0.16f, Color.black, 0.26f);
+            cat.SculptedSandWetMat = MakeSandMat("Mat_SculptedSand_Wet.mat", Hex("#C98F55"), false, null, 0.045f, 0.16f, 0.18f, Color.black, 0.30f);
+            cat.SculptedSandGoldMat = MakeSandMat("Mat_SculptedSand_Gold.mat", Hex("#F4B942"), false, null, 0.040f, 0.14f, 0.22f, new Color(0.10f, 0.05f, 0.00f), 0.24f);
+            cat.SculptedSandDamagedMat = MakeSandMat("Mat_SculptedSand_Damaged.mat", Hex("#8F5F3C"), false, null, 0.08f, 0.04f, 0.08f, new Color(0.10f, 0.01f, 0.01f), 0.34f);
 
-            cat.BeachPropMat = MakeSandMat("Mat_ToonProp_Beach.mat", Color.white, false, LoadTex(ThirdParty + "/Beach_Low_Poly_Pack_FREE/Beach_Low_Poly_Pack_FREE/Textures/Textures.png"), 0f, 0.05f, 0.14f, Color.black);
-            cat.CastlePropMat = MakeSandMat("Mat_ToonProp_Castle.mat", Color.white, false, LoadTex(CastleFbx + "/Textures/colormap.png"), 0f, 0.05f, 0.14f, Color.black);
-            cat.PiratePropMat = MakeSandMat("Mat_ToonProp_Pirate.mat", Color.white, false, LoadTex(PirateFbx + "/Textures/colormap.png"), 0f, 0.05f, 0.14f, Color.black);
-            cat.SurvivalPropMat = MakeSandMat("Mat_ToonProp_Survival.mat", Color.white, false, LoadTex(SurvivalFbx + "/Textures/colormap.png"), 0f, 0.05f, 0.14f, Color.black);
-            cat.WatercraftPropMat = MakeSandMat("Mat_ToonProp_Watercraft.mat", Color.white, false, LoadTex(WatercraftFbx + "/Textures/colormap.png"), 0f, 0.05f, 0.18f, Color.black);
+            cat.BeachPropMat = MakeSandMat("Mat_ToonProp_Beach.mat", Color.white, false, LoadTex(ThirdParty + "/Beach_Low_Poly_Pack_FREE/Beach_Low_Poly_Pack_FREE/Textures/Textures.png"), 0f, 0.05f, 0.14f, Color.black, 0.18f);
+            cat.CastlePropMat = MakeSandMat("Mat_ToonProp_Castle.mat", Color.white, false, LoadTex(CastleFbx + "/Textures/colormap.png"), 0f, 0.05f, 0.14f, Color.black, 0.18f);
+            cat.PiratePropMat = MakeSandMat("Mat_ToonProp_Pirate.mat", Color.white, false, LoadTex(PirateFbx + "/Textures/colormap.png"), 0f, 0.05f, 0.14f, Color.black, 0.18f);
+            cat.SurvivalPropMat = MakeSandMat("Mat_ToonProp_Survival.mat", Color.white, false, LoadTex(SurvivalFbx + "/Textures/colormap.png"), 0f, 0.05f, 0.14f, Color.black, 0.18f);
+            cat.WatercraftPropMat = MakeSandMat("Mat_ToonProp_Watercraft.mat", Color.white, false, LoadTex(WatercraftFbx + "/Textures/colormap.png"), 0f, 0.05f, 0.18f, Color.black, 0.10f);
 
-            cat.OceanWaterMat = MakeWaterMat("Mat_ToonWater_Ocean.mat", new Color(0.498f, 0.839f, 0.816f, 0.88f), new Color(0.145f, 0.502f, 0.635f, 0.96f), 0.06f, 1.55f, 0.68f, 0.16f, 0f, 3000);
-            cat.LandWaterMat = MakeWaterMat("Mat_ToonWater_Land.mat", new Color(0.498f, 0.839f, 0.816f, 0.80f), new Color(0.184f, 0.561f, 0.659f, 0.92f), 0.014f, 2.0f, 1.25f, 0.10f, 1f, 3010);
+            cat.OceanWaterMat = MakeWaterMat("Mat_ToonWater_Ocean.mat", new Color(0.45f, 0.84f, 0.80f, 0.62f), new Color(0.10f, 0.44f, 0.60f, 0.98f), 0.040f, 1.20f, 0.68f, 0.50f, 0f, 3000);
+            cat.LandWaterMat = MakeWaterMat("Mat_ToonWater_Land.mat", new Color(0.42f, 0.80f, 0.82f, 0.80f), new Color(0.12f, 0.48f, 0.64f, 0.95f), 0.012f, 1.60f, 1.25f, 0.10f, 1f, 3010);
 
             var unlit = Shader.Find("Universal Render Pipeline/Unlit");
             var beamMat = CreateOrLoadMat(MatDir + "/Mat_LighthouseBeam.mat", unlit);
@@ -123,7 +123,7 @@ namespace BeforeTheTide.Editor
 
         private static void BakeStructurePrefabs(VisualAssetCatalogSO cat)
         {
-            cat.MoundPrefab = BakeSingle(BeachFbx + "/Terrain_Kit/sand_dune.fbx", PrefabStructDir + "/Struct_Mound.prefab", cat.SculptedSandDryMat, 0.96f, 0.55f, false);
+            cat.MoundPrefab = BakeMound(cat);
             cat.CoreMoundPrefab = BakeCoreMound(cat);
 
             // Use fitByHeight=false on all Castle Kit modular parts to preserve exact Kenney proportions!
@@ -144,7 +144,7 @@ namespace BeforeTheTide.Editor
             cat.SeawallTopPrefab = BakeSingle(CastleFbx + "/wall-narrow.fbx", PrefabStructDir + "/Struct_SeawallTop.prefab", cat.SculptedSandDryMat, 1.05f, 1.0f, false, 90f);
 
             cat.SandbagPrefab = BakeSingle(PirateFbx + "/rocks-sand-a.fbx", PrefabStructDir + "/Struct_Sandbag.prefab", cat.SculptedSandDryMat, 0.98f, 0.55f, false);
-            cat.FlagPrefab = BakeSingle(PirateFbx + "/flag-high-pennant.fbx", PrefabStructDir + "/Struct_Flag.prefab", cat.PiratePropMat, 0.65f, 0.92f, false);
+            cat.FlagPrefab = BakeFlag(cat);
             cat.BeachCampPrefab = BakeBeachCamp(cat);
             cat.DrainPrefab = BakeSingle(CastleFbx + "/bridge-straight.fbx", PrefabStructDir + "/Struct_Drain.prefab", cat.CastlePropMat, 1.02f, 0.55f, false);
             cat.TreasureDecorPrefab = BakeTreasureDecor(cat);
@@ -152,18 +152,80 @@ namespace BeforeTheTide.Editor
             cat.RuinsPrefab = BakeSingle(CastleFbx + "/rocks-small.fbx", PrefabStructDir + "/Struct_Ruins.prefab", cat.SculptedSandDamagedMat, 0.88f, 0.30f, false);
         }
 
+        private static GameObject BakeMound(VisualAssetCatalogSO cat)
+        {
+            // The source dune is almost flat; stretch it inside a clean root (the root scale is animated)
+            var root = new GameObject("Struct_Mound");
+            var dune = InstantiateNormalized(BeachFbx + "/Terrain_Kit/sand_dune.fbx", cat.SculptedSandDryMat, 0.98f, 0.55f, false);
+            if (dune != null)
+            {
+                dune.transform.SetParent(root.transform, false);
+                dune.transform.localScale = new Vector3(1f, 0.46f / MeasureHeight(dune), 1.25f);
+            }
+            return SaveAndDestroy(root, PrefabStructDir + "/Struct_Mound.prefab");
+        }
+
+        /// <summary>
+        /// The thing the player protects must read first on screen (Docs/09 rule 3-2):
+        /// a bucket-molded golden keep on a heap, with a tall red flag.
+        /// </summary>
         private static GameObject BakeCoreMound(VisualAssetCatalogSO cat)
         {
             var root = new GameObject("Struct_CoreMound");
-            var mound = InstantiateNormalized(BeachFbx + "/Terrain_Kit/sand_dune.fbx", cat.SculptedSandGoldMat, 0.96f, 0.42f, false);
+            var mound = InstantiateNormalized(BeachFbx + "/Terrain_Kit/sand_dune.fbx", cat.SculptedSandGoldMat, 1.30f, 0.34f, false);
             if (mound != null) mound.transform.SetParent(root.transform, false);
-            var flag = InstantiateNormalized(PirateFbx + "/flag-high-pennant.fbx", cat.PiratePropMat, 0.45f, 0.72f, true);
-            if (flag != null)
+
+            float y = 0.10f;
+            var keep = InstantiateNormalized(CastleFbx + "/tower-square-base.fbx", cat.SculptedSandGoldMat, 0.74f, 0.62f, false);
+            if (keep != null)
             {
-                flag.transform.SetParent(root.transform, false);
-                flag.transform.localPosition = new Vector3(0f, 0.24f, 0f);
+                keep.transform.SetParent(root.transform, false);
+                keep.transform.localPosition = new Vector3(0f, y, 0f);
+                y = MeasureTopY(keep);
             }
+            var top = InstantiateNormalized(CastleFbx + "/tower-square-top.fbx", cat.SculptedSandGoldMat, 0.80f, 0.42f, false);
+            if (top != null)
+            {
+                top.transform.SetParent(root.transform, false);
+                top.transform.localPosition = new Vector3(0f, y, 0f);
+                y = MeasureTopY(top);
+            }
+            var flag = CreateRedFlag(cat, 0.95f);
+            flag.transform.SetParent(root.transform, false);
+            flag.transform.localPosition = new Vector3(0f, y - 0.08f, 0f);
             return SaveAndDestroy(root, PrefabStructDir + "/Struct_CoreMound.prefab");
+        }
+
+        private static GameObject CreateRedFlag(VisualAssetCatalogSO cat, float height)
+        {
+            var poleMat = MakeSandMat("Mat_FlagPole.mat", Hex("#FFF6E4"), false, null, 0f, 0.05f, 0.10f, Color.black);
+            var clothMat = MakeSandMat("Mat_FlagRed.mat", Hex("#E8483B"), false, null, 0f, 0.05f, 0.10f, new Color(0.10f, 0.01f, 0.01f));
+
+            // Names contain "Flag" so StructureVisualFactory keeps these materials on sand overrides
+            var root = new GameObject("Flag");
+            AddFlagPart(root.transform, "FlagPole", new Vector3(0f, height * 0.5f, 0f), new Vector3(0.055f, height, 0.055f), 0f, poleMat);
+            AddFlagPart(root.transform, "FlagClothA", new Vector3(0.20f, height - 0.17f, 0f), new Vector3(0.36f, 0.28f, 0.035f), -8f, clothMat);
+            AddFlagPart(root.transform, "FlagClothB", new Vector3(0.47f, height - 0.15f, -0.03f), new Vector3(0.24f, 0.18f, 0.035f), 14f, clothMat);
+            return root;
+        }
+
+        private static void AddFlagPart(Transform parent, string name, Vector3 pos, Vector3 scale, float yaw, Material mat)
+        {
+            var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            part.name = name;
+            StripCollider(part);
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = pos;
+            part.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            part.transform.localScale = scale;
+            part.GetComponent<MeshRenderer>().sharedMaterial = mat;
+        }
+
+        private static GameObject BakeFlag(VisualAssetCatalogSO cat)
+        {
+            var root = CreateRedFlag(cat, 0.92f);
+            root.name = "Struct_Flag";
+            return SaveAndDestroy(root, PrefabStructDir + "/Struct_Flag.prefab");
         }
 
         private static GameObject BakeBeachCamp(VisualAssetCatalogSO cat)
@@ -475,7 +537,7 @@ namespace BeforeTheTide.Editor
             return AssetDatabase.LoadAssetAtPath<Texture2D>(destPath);
         }
 
-        private static Material MakeSandMat(string fileName, Color baseColor, bool useVertCol, Texture2D baseMap, float stripe, float topBoost, float rim, Color emission)
+        private static Material MakeSandMat(string fileName, Color baseColor, bool useVertCol, Texture2D baseMap, float stripe, float topBoost, float rim, Color emission, float groundShade = 0f)
         {
             var shader = Shader.Find("BeforeTheTide/ToonSand");
             var mat = CreateOrLoadMat(MatDir + "/" + fileName, shader);
@@ -488,6 +550,7 @@ namespace BeforeTheTide.Editor
             mat.SetFloat("_TopBoost", topBoost);
             mat.SetFloat("_RimStrength", rim);
             mat.SetColor("_EmissionColor", emission);
+            mat.SetFloat("_GroundShade", groundShade);
             EditorUtility.SetDirty(mat);
             return mat;
         }

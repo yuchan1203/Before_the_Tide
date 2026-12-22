@@ -5,9 +5,14 @@ namespace BeforeTheTide.Water
 {
     public class WaterMeshRenderer : MonoBehaviour
     {
-        [SerializeField] private Color _shallowColor = new Color(0.498f, 0.839f, 0.816f, 0.78f); // #7FD6D0
-        [SerializeField] private Color _deepColor = new Color(0.184f, 0.561f, 0.659f, 0.92f);    // #2F8FA8
-        [SerializeField] private Color _foamColor = new Color(1f, 1f, 1f, 0.85f);
+        private const float WetThresholdCm = 0.15f;
+        private const float FullDepthCm = 45f;
+        private const float SurfaceLift = 0.03f;
+        private const float SeaJoinZ = -2.2f;
+        private const float CrestReach = 16f;     // how far the crest runs past the playable width
+        private const float SeaPullBack = 0.11f;  // the sea visibly draws back before a wave
+
+        private static readonly int ShoreSlopeId = Shader.PropertyToID("_ShoreSlope");
 
         private BeachGrid _grid;
         private TideClock _clock;
@@ -18,6 +23,10 @@ namespace BeforeTheTide.Water
 
         private Vector3[] _landVerts;
         private Color32[] _landColors;
+        private Vector2[] _landUvs;
+        private float[] _cornerSurf;
+        private float[] _cornerDepth;
+        private float[] _cornerRim;
         private int[] _landTris;
 
         // 3D curling wave crest wall
@@ -25,11 +34,19 @@ namespace BeforeTheTide.Water
         private Mesh _waveWallMesh;
         private Vector3[] _wallVerts;
         private Color32[] _wallColors;
+        private Vector2[] _wallUvs;
         private int[] _wallTris;
-        private const int WallSegX = 48;
+        private const int WallSegX = 72;
         private const int WallRings = 7;
 
+        // Crest profile from back tail -> lip -> curling foam front
+        private static readonly float[] ProfZ = { -2.6f, -1.5f, -0.55f, 0.05f, 0.40f, 0.50f, 0.22f };
+        private static readonly float[] ProfY = { 0.00f, 0.40f, 0.86f, 1.04f, 0.95f, 0.52f, 0.00f };
+        private static readonly float[] ProfFoam = { 0.00f, 0.10f, 0.38f, 0.70f, 0.90f, 0.72f, 0.84f };
+        private static readonly float[] ProfDepth = { 0.55f, 0.75f, 0.85f, 0.35f, 0.25f, 0.95f, 1.00f };
+
         private bool _initialized;
+        private float _seaOffset;
 
         public void SetWaveDirector(WaveDirector wd)
         {
@@ -54,15 +71,25 @@ namespace BeforeTheTide.Water
                 if (omr != null && oceanMat != null)
                 {
                     omr.sharedMaterial = oceanMat;
+                    var props = new MaterialPropertyBlock();
+                    props.SetFloat(ShoreSlopeId, _grid.SlopeCmPerRow * _grid.CmToWorldY);
+                    omr.SetPropertyBlock(props);
                 }
             }
 
             int count = _grid.CellCount;
-            _landVerts = new Vector3[count * 4];
-            _landColors = new Color32[count * 4];
-            _landTris = new int[count * 6];
+            // One quad per cell plus a strip that joins the first row to the sea
+            int quads = count + _grid.Width;
+            _landVerts = new Vector3[quads * 4];
+            _landColors = new Color32[quads * 4];
+            _landUvs = new Vector2[quads * 4];
+            _landTris = new int[quads * 6];
+            int corners = (_grid.Width + 1) * (_grid.Height + 1);
+            _cornerSurf = new float[corners];
+            _cornerDepth = new float[corners];
+            _cornerRim = new float[corners];
 
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < quads; i++)
             {
                 int vb = i * 4;
                 int tb = i * 6;
@@ -104,6 +131,7 @@ namespace BeforeTheTide.Water
             int vx = WallSegX + 1;
             _wallVerts = new Vector3[vx * WallRings];
             _wallColors = new Color32[vx * WallRings];
+            _wallUvs = new Vector2[vx * WallRings];
             _wallTris = new int[WallSegX * (WallRings - 1) * 6];
 
             int ti = 0;
@@ -126,7 +154,7 @@ namespace BeforeTheTide.Water
 
             _waveWallMesh = new Mesh { name = "WaveCrestWallMesh" };
             _waveWallMesh.MarkDynamic();
-            UpdateWaveCrestWallGeometry(16f, 24f, 0f, 1f, 0f, false);
+            UpdateWaveCrestWallGeometry(0f, 1f, 0f, false);
             _waveWallMesh.SetTriangles(_wallTris, 0, true);
             _waveWallGo.GetComponent<MeshFilter>().sharedMesh = _waveWallMesh;
             _waveWallGo.SetActive(false);
@@ -186,12 +214,20 @@ namespace BeforeTheTide.Water
             {
                 float surgeLift = Mathf.Sin(Time.time * 1.4f) * 0.02f;
                 Vector3 pos = _oceanTransform.position;
-                pos.y = _clock.SeaLevelCm * _grid.CmToWorldY + surgeLift;
+                _seaOffset = Mathf.Lerp(_seaOffset, TargetSeaOffset(), 1f - Mathf.Exp(-1.8f * Time.deltaTime));
+                pos.y = _clock.SeaLevelCm * _grid.CmToWorldY + surgeLift + _seaOffset;
                 _oceanTransform.position = pos;
             }
 
             UpdateLandWaterMesh();
             UpdateWaveCrestWall();
+        }
+
+        private float TargetSeaOffset()
+        {
+            if (_waveDirector == null) return 0f;
+            if (_waveDirector.Phase == WavePhase.Preview) return -SeaPullBack;
+            return _waveDirector.Phase == WavePhase.Surge ? SeaPullBack * 0.7f : 0f;
         }
 
         private void UpdateWaveCrestWall()
@@ -207,128 +243,184 @@ namespace BeforeTheTide.Water
             if (!_waveWallGo.activeSelf) _waveWallGo.SetActive(true);
 
             var spec = _waveDirector.CurrentWave;
-            float minX = _grid.ActiveMinX - 1.5f;
-            float maxX = _grid.ActiveMaxX + 2.5f;
             float baseHeight = Mathf.Clamp(spec.HeightCm * 0.022f, 0.42f, 2.5f);
             bool isBoss = spec.IsBossWave || spec.IsGreatTide;
 
             if (phase == WavePhase.Preview)
             {
                 float p = _waveDirector.PreviewProgress01;
-                float h = baseHeight * Mathf.Lerp(0.18f, 0.85f, p);
-                float z = Mathf.Lerp(-2.6f, -1.6f, p);
-                float alpha = Mathf.Lerp(0.25f, 0.82f, p);
-                UpdateWaveCrestWallGeometry(minX, maxX, z, h, alpha, isBoss);
+                float h = baseHeight * Mathf.Lerp(0.10f, 0.90f, p);
+                float z = Mathf.Lerp(-9.0f, -2.2f, p * p);
+                float alpha = Mathf.SmoothStep(0f, 0.94f, p * 2f);
+                UpdateWaveCrestWallGeometry(z, h, alpha, isBoss);
             }
             else
             {
                 float p = _waveDirector.SurgeProgress01;
                 float targetZ = Mathf.Max(1.2f, _waveDirector.MaxFloodedRow + 0.65f);
-                float z = Mathf.Lerp(-1.6f, targetZ, Mathf.SmoothStep(0f, 1f, p));
+                float z = Mathf.Lerp(-2.2f, targetZ, Mathf.SmoothStep(0f, 1f, p));
                 float h = baseHeight * (p < 0.72f ? Mathf.Lerp(0.9f, 1.15f, p / 0.72f) : Mathf.Lerp(1.15f, 0.25f, (p - 0.72f) / 0.28f));
-                float alpha = p < 0.75f ? 0.92f : Mathf.Lerp(0.92f, 0f, (p - 0.75f) / 0.25f);
-                UpdateWaveCrestWallGeometry(minX, maxX, z, h, alpha, isBoss);
+                float alpha = p < 0.75f ? 0.94f : Mathf.Lerp(0.94f, 0f, (p - 0.75f) / 0.25f);
+                UpdateWaveCrestWallGeometry(z, h, alpha, isBoss);
             }
         }
 
-        private void UpdateWaveCrestWallGeometry(float minX, float maxX, float zFront, float height, float alpha, bool bossTint)
+        private void UpdateWaveCrestWallGeometry(float zFront, float height, float alpha, bool bossTint)
         {
-            float baseY = _clock != null ? _clock.SeaLevelCm * _grid.CmToWorldY - 0.12f : -0.2f;
-            float slope = _grid != null ? _grid.SlopeCmPerRow * _grid.CmToWorldY : 0.1f;
-            float zGroundY = Mathf.Max(baseY, zFront * slope - 0.05f);
+            float cmToY = _grid.CmToWorldY;
+            float slope = _grid.SlopeCmPerRow * cmToY;
+            float seaY = _clock.SeaLevelCm * cmToY + _seaOffset - 0.02f;
             float now = Time.time;
-
-            // Profile curving from back tail -> crest lip -> curling foam front
-            float[] profZ = { -1.9f, -1.15f, -0.45f, 0.05f, 0.34f, 0.42f, 0.18f };
-            float[] profY = { 0.02f, 0.42f, 0.86f, 1.04f, 0.96f, 0.56f, 0.06f };
-            float[] foamMix = { 0.05f, 0.14f, 0.42f, 0.92f, 1.0f, 0.82f, 0.28f };
-
-            Color bodyCol = bossTint ? new Color(0.14f, 0.36f, 0.54f, alpha) : new Color(0.18f, 0.62f, 0.76f, alpha);
-            Color foamCol = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha * 1.1f));
+            float onLand = Mathf.Clamp01((zFront + 2.2f) / 2.5f);
+            float left = _grid.ActiveMinX;
+            float right = _grid.ActiveMaxX + 1f;
+            float zScale = Mathf.Lerp(0.7f, 1.25f, Mathf.Clamp01(height * 0.5f));
+            Color tint = bossTint ? new Color(0.72f, 0.74f, 0.92f, alpha) : new Color(1f, 1f, 1f, alpha);
 
             int vx = WallSegX + 1;
             for (int x = 0; x < vx; x++)
             {
-                float fx = (float)x / WallSegX;
-                float px = Mathf.Lerp(minX, maxX, fx);
-                float ripple = Mathf.Sin(fx * 18f + now * 5.2f) * 0.16f + Mathf.Cos(fx * 9f - now * 3.1f) * 0.09f;
-                float edgeFade = Mathf.Sin(fx * Mathf.PI);
-                float localH = height * (0.68f + 0.32f * edgeFade) + ripple * 0.22f;
+                float px = Mathf.Lerp(left - CrestReach, right + CrestReach, (float)x / WallSegX);
+                // 1 in front of the beach, fading to 0 at both ends so the crest never looks cut off
+                float outside = Mathf.Max(0f, Mathf.Max(left - px, px - right));
+                // Once the crest climbs the sand it only exists in front of the playable beach
+                float fade = Mathf.Lerp(CrestReach, 1.6f, onLand);
+                float reach = 1f - Mathf.SmoothStep(0f, 1f, outside / fade);
+                float zHere = zFront - outside * 0.55f * onLand;
+
+                float ripple = Mathf.Sin(px * 0.85f + now * 2.6f) * 0.16f + Mathf.Cos(px * 0.42f - now * 1.7f) * 0.12f;
+                float localH = Mathf.Max(0f, height * reach * (0.92f + ripple * 0.45f));
+                float baseY = Mathf.Max(seaY, slope * (zHere - 0.5f));
 
                 for (int r = 0; r < WallRings; r++)
                 {
                     int i = r * vx + x;
-                    float z = zFront + profZ[r] * Mathf.Lerp(0.7f, 1.25f, Mathf.Clamp01(height * 0.5f)) + ripple * 0.35f;
-                    float y = zGroundY + profY[r] * localH;
-                    _wallVerts[i] = new Vector3(px, y, z);
-
-                    Color c = Color.Lerp(bodyCol, foamCol, foamMix[r]);
-                    c.a = Mathf.Clamp01(c.a * (0.35f + 0.65f * edgeFade));
+                    _wallVerts[i] = new Vector3(px, baseY + ProfY[r] * localH, zHere + ProfZ[r] * zScale + ripple * 0.7f);
+                    Color c = tint;
+                    c.a *= Mathf.Clamp01(reach * 1.6f) * (r == 0 ? 0f : 1f);
                     _wallColors[i] = c;
+                    _wallUvs[i] = new Vector2(ProfFoam[r], ProfDepth[r]);
                 }
             }
 
             _waveWallMesh.SetVertices(_wallVerts);
             _waveWallMesh.SetColors(_wallColors);
-            _waveWallMesh.RecalculateNormals();
+            _waveWallMesh.SetUVs(0, _wallUvs);
             _waveWallMesh.RecalculateBounds();
         }
 
+        /// <summary>
+        /// Flood water is one sheet: neighbouring wet cells share corner height and depth, and only corners
+        /// touching dry ground carry the foam rim (uv.x = 1).
+        /// </summary>
         private void UpdateLandWaterMesh()
         {
-            float cmToY = _grid.CmToWorldY;
             int w = _grid.Width;
             int h = _grid.Height;
+            float cmToY = _grid.CmToWorldY;
+            ComputeWaterCorners(w, h, cmToY);
 
             for (int y = 0; y < h; y++)
             {
                 for (int x = 0; x < w; x++)
                 {
                     int idx = _grid.Index(x, y);
-                    ref Cell cell = ref _grid.Cells[idx];
                     int vb = idx * 4;
-                    float depth = cell.DisplayWaterDepthCm;
-
-                    if (depth <= 0.15f)
+                    if (_grid.Cells[idx].DisplayWaterDepthCm <= WetThresholdCm)
                     {
-                        float hiddenY = -5f;
-                        _landVerts[vb + 0] = new Vector3(x, hiddenY, y);
-                        _landVerts[vb + 1] = new Vector3(x + 1f, hiddenY, y);
-                        _landVerts[vb + 2] = new Vector3(x, hiddenY, y + 1f);
-                        _landVerts[vb + 3] = new Vector3(x + 1f, hiddenY, y + 1f);
-                        Color32 clear = new Color32(127, 214, 208, 0);
-                        _landColors[vb + 0] = clear;
-                        _landColors[vb + 1] = clear;
-                        _landColors[vb + 2] = clear;
-                        _landColors[vb + 3] = clear;
+                        HideQuad(vb, x, y);
                         continue;
                     }
 
-                    float surfY = (cell.CellFloorCm + depth) * cmToY + 0.03f;
-                    _landVerts[vb + 0] = new Vector3(x, surfY, y);
-                    _landVerts[vb + 1] = new Vector3(x + 1f, surfY, y);
-                    _landVerts[vb + 2] = new Vector3(x, surfY, y + 1f);
-                    _landVerts[vb + 3] = new Vector3(x + 1f, surfY, y + 1f);
+                    int c = y * (w + 1) + x;
+                    SetWaterVertex(vb + 0, x, y, c);
+                    SetWaterVertex(vb + 1, x + 1f, y, c + 1);
+                    SetWaterVertex(vb + 2, x, y + 1f, c + w + 1);
+                    SetWaterVertex(vb + 3, x + 1f, y + 1f, c + w + 2);
+                }
+            }
 
-                    float t = Mathf.Clamp01(depth / 35f);
-                    Color baseCol = Color.Lerp(_shallowColor, _deepColor, t);
-                    baseCol.a = Mathf.Clamp(0.45f + t * 0.45f, 0.45f, 0.90f);
+            float seaY = _clock.SeaLevelCm * cmToY + _seaOffset;
+            for (int x = 0; x < w; x++)
+            {
+                int vb = (_grid.CellCount + x) * 4;
+                bool wet = _grid.Cells[x].DisplayWaterDepthCm > WetThresholdCm;
+                if (!wet || Mathf.Min(_cornerSurf[x], _cornerSurf[x + 1]) <= seaY)
+                {
+                    HideQuad(vb, x, 0);
+                    continue;
+                }
 
-                    bool isNorthEdge = y < h - 1 && _grid.Cells[_grid.Index(x, y + 1)].DisplayWaterDepthCm <= 0.15f;
-                    bool isSouthEdge = y > 0 && _grid.Cells[_grid.Index(x, y - 1)].DisplayWaterDepthCm <= 0.15f;
-                    bool isEastEdge = x < w - 1 && _grid.Cells[_grid.Index(x + 1, y)].DisplayWaterDepthCm <= 0.15f;
-                    bool isWestEdge = x > 0 && _grid.Cells[_grid.Index(x - 1, y)].DisplayWaterDepthCm <= 0.15f;
-
-                    _landColors[vb + 0] = (isSouthEdge || isWestEdge) ? _foamColor : baseCol;
-                    _landColors[vb + 1] = (isSouthEdge || isEastEdge) ? _foamColor : baseCol;
-                    _landColors[vb + 2] = (isNorthEdge || isWestEdge) ? _foamColor : baseCol;
-                    _landColors[vb + 3] = (isNorthEdge || isEastEdge) ? _foamColor : baseCol;
+                SetWaterVertex(vb + 2, x, 0f, x);
+                SetWaterVertex(vb + 3, x + 1f, 0f, x + 1);
+                for (int k = 0; k < 2; k++)
+                {
+                    _landVerts[vb + k] = new Vector3(x + k, seaY + 0.01f, SeaJoinZ);
+                    _landUvs[vb + k] = new Vector2(_landUvs[vb + 2 + k].x, 0.30f);
+                    _landColors[vb + k] = new Color32(255, 255, 255, 0);
                 }
             }
 
             _landMesh.SetVertices(_landVerts);
             _landMesh.SetColors(_landColors);
+            _landMesh.SetUVs(0, _landUvs);
             _landMesh.RecalculateBounds();
+        }
+
+        private void ComputeWaterCorners(int w, int h, float cmToY)
+        {
+            for (int cy = 0; cy <= h; cy++)
+            {
+                for (int cx = 0; cx <= w; cx++)
+                {
+                    int wet = 0;
+                    int dry = 0;
+                    float surf = 0f;
+                    float depth = 0f;
+                    for (int dy = -1; dy <= 0; dy++)
+                    {
+                        for (int dx = -1; dx <= 0; dx++)
+                        {
+                            int x = cx + dx;
+                            int y = cy + dy;
+                            if (!_grid.InBounds(x, y)) continue;
+                            ref Cell cell = ref _grid.Cells[_grid.Index(x, y)];
+                            float d = cell.DisplayWaterDepthCm;
+                            if (d <= WetThresholdCm)
+                            {
+                                dry++;
+                                continue;
+                            }
+                            wet++;
+                            surf += cell.CellFloorCm + d;
+                            depth += d;
+                        }
+                    }
+
+                    int i = cy * (w + 1) + cx;
+                    _cornerRim[i] = dry > 0 ? 1f : 0f;
+                    _cornerSurf[i] = wet > 0 ? (surf / wet) * cmToY + SurfaceLift : 0f;
+                    _cornerDepth[i] = wet > 0 ? Mathf.Clamp01(depth / wet / FullDepthCm) : 0f;
+                }
+            }
+        }
+
+        private void SetWaterVertex(int v, float x, float z, int corner)
+        {
+            float d = _cornerDepth[corner];
+            _landVerts[v] = new Vector3(x, _cornerSurf[corner], z);
+            _landUvs[v] = new Vector2(_cornerRim[corner], 0.12f + d * 0.88f);
+            _landColors[v] = new Color32(255, 255, 255, (byte)Mathf.Lerp(150f, 238f, d * 1.6f));
+        }
+
+        private void HideQuad(int vb, int x, int y)
+        {
+            var hidden = new Vector3(x, -5f, y);
+            for (int k = 0; k < 4; k++)
+            {
+                _landVerts[vb + k] = hidden;
+                _landColors[vb + k] = default;
+            }
         }
     }
 }

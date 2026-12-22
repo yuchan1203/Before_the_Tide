@@ -29,7 +29,9 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _GroundShade: 0
     - _RimStrength: 0.14
+    - _SandDetail: 0
     - _ShadowSmoothness: 0.09
     - _ShadowThreshold: 0.1
     - _StripeStrength: 0.03
