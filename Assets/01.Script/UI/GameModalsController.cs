@@ -35,6 +35,9 @@ namespace BeforeTheTide.UI
         private UiMotion _settingsCard;
         private TextMeshProUGUI _settingsInfo;
 
+        private GameObject _resetConfirm;
+        private UiMotion _resetConfirmCard;
+
         public void Build(Transform root, GameManager gm, TMP_FontAsset font)
         {
             _gm = gm;
@@ -42,6 +45,7 @@ namespace BeforeTheTide.UI
             BuildSettlement(root);
             BuildEnding(root);
             BuildSettings(root);
+            BuildResetConfirm(root);
         }
 
         public void CloseRunModals()
@@ -119,6 +123,7 @@ namespace BeforeTheTide.UI
         public void ToggleSettings()
         {
             if (_settings == null) return;
+            _resetConfirm.SetActive(false);
             bool open = !_settings.activeSelf;
             _settings.SetActive(open);
             _gm.SetPaused(open);
@@ -234,10 +239,29 @@ namespace BeforeTheTide.UI
             });
             AddButton(card, "ResetBtn", "처음부터 다시하기", top, new Vector2(0, -412), wide, UiTheme.Danger, Color.white, () =>
             {
+                _resetConfirm.SetActive(true);
+                _resetConfirmCard.Show();
+            });
+            _settings.SetActive(false);
+        }
+
+        /// <summary>Wiping the save cannot be undone, so staying is the primary button.</summary>
+        private void BuildResetConfirm(Transform root)
+        {
+            _resetConfirm = CreateModal("ResetConfirmModal", root, new Vector2(560, 316), "정말 처음부터 할까요?", out _resetConfirmCard, out _);
+            var card = _resetConfirmCard.transform;
+
+            var body = UiBuilderHelper.CreateText("Body", card, "스테이지, 바다유리, 강화가 모두 사라져요.\n지운 진행은 되돌릴 수 없어요.", _font, UiTheme.Body, UiTheme.Ink);
+            UiBuilderHelper.SetRect(body.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 14), new Vector2(-48, 72));
+
+            AddButton(card, "ResetCancelBtn", "그만두기", new Vector2(0.5f, 0), new Vector2(122, 56), new Vector2(228, 60), UiTheme.Primary, UiTheme.Ink, () => _resetConfirm.SetActive(false));
+            AddButton(card, "ResetConfirmBtn", "모두 지우기", new Vector2(0.5f, 0), new Vector2(-122, 56), new Vector2(228, 60), UiTheme.Danger, Color.white, () =>
+            {
+                _resetConfirm.SetActive(false);
                 _settings.SetActive(false);
                 _gm.ResetSaveCompletely();
             });
-            _settings.SetActive(false);
+            _resetConfirm.SetActive(false);
         }
     }
 }
