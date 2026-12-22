@@ -1,5 +1,5 @@
 using BeforeTheTide.Data;
-using BeforeTheTide.Prestige;
+using BeforeTheTide.Economy;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -57,31 +57,13 @@ namespace BeforeTheTide.UI
                 _cardGo.SetActive(false);
         }
 
-        public void Show(
-            UpgradeData upgrade,
-            SkillNodeState state,
-            int cost,
-            string reason,
-            UpgradeData parentData,
-            RectTransform nodeRt)
+        public void Show(UpgradeData upgrade, NodeState state, UpgradeData parentData, RectTransform nodeRt)
         {
-            if (_cardGo == null) return;
-
-            if (state == SkillNodeState.Hidden)
-            {
-                _titleText.text = "아직 잠겨 있어요";
-                _descText.text = parentData != null
-                    ? $"먼저 '{parentData.DisplayName}'을(를) 배워요"
-                    : "먼저 이어진 강화를 배워요";
-            }
-            else
-            {
-                _titleText.text = upgrade.DisplayName;
-                _descText.text = (state == SkillNodeState.Locked && cost <= 0 && !string.IsNullOrEmpty(reason))
-                    ? $"{upgrade.Description}\n<color=#C9352A>{reason}</color>"
-                    : upgrade.Description;
-            }
-
+            bool hidden = state == NodeState.Hidden;
+            _titleText.text = hidden ? "아직 잠겨 있어요" : upgrade.DisplayName;
+            _descText.text = !hidden ? upgrade.Description
+                : parentData != null ? $"먼저 [{parentData.DisplayName}]부터 배워요"
+                : "먼저 이어진 강화를 배워요";
             _cardGo.SetActive(true);
             PositionNearNode(nodeRt);
         }

@@ -13,102 +13,96 @@ MonoBehaviour:
   m_Name: BalanceConfig
   m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.BalanceConfigSO
   Data:
+    MaxStage: 10
+    WavePowerByStage:
+    - 30
+    - 720
+    - 22000
+    - 500000
+    - 15000000
+    - 140000000
+    - 3800000000
+    - 63000000000
+    - 7400000000000
+    - 1100000000000000
+    WaveStepGrowth: 0.25
+    FinalWaveMult: 1.5
+    EndingWaveMult: 15
+    CalmSec: 11
+    FirstCalmSec: 26
+    WarningSec: 3
+    SurgeSec: 4.5
+    BreachSec: 2.2
+    BaseClickSand: 1
+    BaseBuildPerSec: 0.4
+    ErosionPerSurge: 0.3
+    MaxErosionPressure: 1.5
+    WallKeptOnBreach: 0.5
+    BracePerTap: 0.05
+    BraceMax: 0.5
+    BraceDecayPerSec: 0.08
+    WaveRewardSec: 6
+    WaveRewardBase: 8
+    WaveRewardStageGrowth: 5
+    StageClearRewardMult: 3
+    BreachRewardMult: 0.5
+    EarlyCallBonus: 0.5
+    HoldPressesPerSec: 5
+    HireableTiersPerJob: 2
+    WorkerCostGrowth: 1.15
+    Milestones: 0a000000190000003200000064000000
+    MilestoneMult: 2
+    FeverPerClick: 1.6
+    FeverSec: 8
+    FeverMult: 2
     GridWidth: 40
     GridHeight: 24
     GroundSlopeCmPerRow: 4
     CmToWorldY: 0.025
     LowTideCm: -8
-    HighTideCm: 12
-    BaseRunDurationSec: 180
-    LongEbbBonusSecPerLv: 2.5
-    GreatTideDurationSec: 600
-    BaseStartSand: 25
-    BaseStartWater: 8
-    MaxStage: 10
-    BasePassiveSandPerSec: 2
-    BasePassiveWaterPerSec: 0.6
-    WaveClearSandBonus: 15
-    WaveClearWaterBonus: 4
-    BaseSeaGlassPerSec: 0.3
-    SeaGlassStageGrowth: 1.35
-    VictorySeaGlassMult: 1.5
-    DigsPerTrenchLevel: 4
-    SmartRepairThreshold: 0.98
-    EbbHealRatio: 0.3
-    CheckpointInterval: 5
-    StarterUpgradeIds:
-    - core_seed
-    - unlock_water_wall
-    - strong_hands
-    - unlock_hold_dig
-    - unlock_drag_build
-    - core_shield
-    - unlock_trench
-    - unlock_sandbag
-    CoreCastleBaseHp: 32
-    FeverChargeMax: 100
-    FeverDurationSec: 10
-    FeverMultiplier: 2
-    EarlyWaveShellBonus: 0.5
-    BaseDriftBottleChance: 0.25
-    WaveIntervalSec: 12
-    WavePreviewSec: 3
-    WaveSurgeSec: 4.5
-    LiveResolveIntervalSec: 0.2
-    LiveSurgeStartRatio: 0.35
-    LiveDamageScale: 1.35
-    BuildBlockWaterDepthCm: 1
-    SlowMoScale: 0.35
-    SlowMoSec: 0.7
-    NearMissCm: 3
-    NearMissShellPerStage: 5
-    WaveDrainAnimSec: 8
-    WetSandDrySec: 18
-    RapidTampCooldownSec: 22
-    RapidTampHealRatio: 0.45
-    RapidTampShieldSec: 5
-    RapidTampDamageMult: 0.5
-    WaveBreakerCooldownSec: 28
-    WaveBreakerCutRatio: 0.4
-    WaveBreakerDamageMult: 0.55
-    WaveBaseHeightCm: 10
-    WaveHeightPerTideCm: 6
-    WaveBaseVolume: 60
-    WaveVolumeGrowth: 1.5
-    BigWaveEveryN: 5
-    BigWaveHeightMult: 1.5
-    BigWaveVolumeMult: 3
-    HighTideWaveHeightMult: 2
-    HighTideWaveVolumeMult: 10
-    GreatTideHeightMult: 2.5
-    GreatTideVolumeMult: 20
-    WaterDistanceRate: 0.04
-    RuinsHeightRatio: 0.3
-    RuinsRebuildCostRatio: 0.5
-    RepairSandCost: 2
-    RepairHpGain: 14
-    RepairHpThreshold: 0.5
-    OvertopDamageMult: 3
-    AdjacentDamageMult: 1
-    FrontRowAdjacentMult: 2
-    StandingWaterDamagePerSec: 0.5
-    NaturalSeepageCmPerSec: 2
-    DrainChannelBonusCmPerSec: 8
-    ShellPerAppealSec: 0.1
-    WaveShellVolumeDivisor: 40
-    MaxSpectatorsVisual: 60
-    MaxHelpersVisual: 30
-    SettlementAppealMult: 60
-    SettlementShellMult: 0.2
-    SettlementTowerFloorMult: 50
-    BeachTierWidths: 080000000e000000160000001e00000028000000
-    BeachTierHeights: 080000000a0000000e0000001200000018000000
-    BeachTierOrthoSizes:
+    HighTideCm: 2
+    CastleX: 20
+    BeachTierWidths: 0a0000000e000000140000001c00000024000000
+    BeachTierHeights: 090000000b0000000e0000001200000017000000
+    CameraSizeByTier:
+    - 5
+    - 6.2
+    - 7.6
+    - 9.2
+    - 11
+    CastleZByTier:
+    - 5.5
+    - 6.3
+    - 7.8
+    - 9.8
+    - 12.5
+    WallZByTier:
+    - 2.8
+    - 2.9
+    - 3.3
+    - 3.8
+    - 4.4
+    WallWidthByTier:
+    - 7
+    - 10
+    - 14
+    - 19
+    - 26
+    WallHeightByTier:
+    - 0.9
+    - 1.4
+    - 2.2
+    - 3.3
     - 4.8
-    - 6.8
-    - 9.6
-    - 12.6
-    - 15.8
-    EndingOrthoSize: 19
-    CoreCastleX: 20
-    CoreCastleY: 5
+    WaveHeightByStage:
+    - 0.55
+    - 0.75
+    - 1.05
+    - 1.4
+    - 1.9
+    - 2.5
+    - 3.2
+    - 4.1
+    - 5.2
+    - 6.5
+    EndingCameraSize: 13

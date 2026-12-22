@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61efdfeededdc144a8ddad289decaa3a, type: 3}
+  m_Name: all_mult
+  m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.UpgradeDefSO
+  Data:
+    Id: all_mult
+    DisplayName: "\uC628 \uAC00\uC871 \uCD9C\uB3D9"
+    Description: "\uBAA8\uB4E0 \uC77C\uAFBC x1.3"
+    BaseCost: 5000
+    CostGrowth: 16.5
+    MaxLevel: 8
+    MinStage: 1
+    RequiresUpgradeId: build_tools
+    Effect: 7
+    EffectValue: 1.3
+    IconId: helpers
+    TreeX: 0
+    TreeY: 316

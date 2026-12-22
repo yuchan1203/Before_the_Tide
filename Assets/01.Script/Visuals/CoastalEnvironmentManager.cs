@@ -60,14 +60,11 @@ namespace BeforeTheTide.Visuals
             RefreshBoundaryMarkers();
         }
 
-        public void SetSeaLevel(float seaLevelCm)
-        {
-            _seaLevelY = seaLevelCm * (_grid != null ? _grid.CmToWorldY : 0.025f);
-        }
+        public void SetSeaLevel(float worldY) => _seaLevelY = worldY;
 
         private void PopulateCoastalPerimeter()
         {
-            float slope = _grid.SlopeCmPerRow * _grid.CmToWorldY;
+            float slope = _grid.SlopeY;
 
             // Back hillside palms, rocks, beach grass (z = 24.4..26.6, always outside max 40x24 grid)
             var rng = new System.Random(20261221);
@@ -95,7 +92,7 @@ namespace BeforeTheTide.Visuals
             if (_tierDecorRoot == null || _grid == null || _catalog == null) return;
             ClearChildren(_tierDecorRoot);
 
-            float slope = _grid.SlopeCmPerRow * _grid.CmToWorldY;
+            float slope = _grid.SlopeY;
             float leftX = _grid.ActiveMinX;
             float rightX = _grid.ActiveMaxX + 1f;
             float backZ = _grid.ActiveMaxY + 1f;
@@ -205,7 +202,7 @@ namespace BeforeTheTide.Visuals
             ClearChildren(_boundaryRoot);
             if (_catalog.FlagPrefab == null) return;
 
-            float slope = _grid.SlopeCmPerRow * _grid.CmToWorldY;
+            float slope = _grid.SlopeY;
             Vector3[] corners =
             {
                 new Vector3(_grid.ActiveMinX + 0.1f, _grid.ActiveMinY * slope, _grid.ActiveMinY + 0.1f),

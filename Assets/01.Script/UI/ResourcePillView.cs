@@ -15,19 +15,17 @@ namespace BeforeTheTide.UI
         private string _shown;
         private float _dangerLeft;
 
-        public ResourcePillView(Transform parent, string name, string iconId, TMP_FontAsset font, float width = 104f)
+        public ResourcePillView(Transform parent, string name, string iconId, TMP_FontAsset font, float width = 104f, float height = 44f, float textSize = UiTheme.Body)
         {
             Rect = UiBuilderHelper.CreatePanel(name, parent, new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, Vector2.zero, UiTheme.Paper);
-            Rect.sizeDelta = new Vector2(width, 44f);
-            UiBuilderHelper.CreateIcon(iconId, Rect, 28f, new Vector2(0f, 0.5f), new Vector2(22f, 1f));
-            _value = UiBuilderHelper.CreateText("Value", Rect, "0", font, UiTheme.Body, UiTheme.Ink, TextAlignmentOptions.MidlineLeft);
-            _value.rectTransform.offsetMin = new Vector2(40f, 2f);
+            Rect.sizeDelta = new Vector2(width, height);
+            UiBuilderHelper.CreateIcon(iconId, Rect, height * 0.64f, new Vector2(0f, 0.5f), new Vector2(height * 0.5f, 1f));
+            _value = UiBuilderHelper.CreateText("Value", Rect, "0", font, textSize, UiTheme.Ink, TextAlignmentOptions.MidlineLeft);
+            _value.rectTransform.offsetMin = new Vector2(height * 0.91f, 2f);
             _value.rectTransform.offsetMax = new Vector2(-4f, 0f);
             _value.textWrappingMode = TextWrappingModes.NoWrap;
             _motion = UiMotion.On(Rect);
         }
-
-        public void SetVisible(bool visible) => Rect.gameObject.SetActive(visible);
 
         public void SetValue(double amount)
         {

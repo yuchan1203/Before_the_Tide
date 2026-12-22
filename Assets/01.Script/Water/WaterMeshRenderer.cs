@@ -1,43 +1,44 @@
+using BeforeTheTide.Data;
+using BeforeTheTide.Defense;
 using BeforeTheTide.Grid;
 using UnityEngine;
 
 namespace BeforeTheTide.Water
 {
+    /// <summary>
+    /// Sea, wave crest and the sheet of water behind it, all posed from TideDefense.
+    /// The crest rolls in, leans on the wall for the whole surge, and runs up to the castle only on a breach.
+    /// </summary>
     public class WaterMeshRenderer : MonoBehaviour
     {
-        private const float WetThresholdCm = 0.15f;
-        private const float FullDepthCm = 45f;
-        private const float SurfaceLift = 0.03f;
         private const float SeaJoinZ = -2.2f;
         private const float CrestReach = 16f;     // how far the crest runs past the playable width
         private const float SeaPullBack = 0.11f;  // the sea visibly draws back before a wave
+        private const float ArriveAt = 0.22f;     // share of the surge spent rolling in
+        private const int WallSegX = 72;
+        private const int WallRings = 7;
+        private const int SheetCols = 48;
+        private const int SheetRows = 8;
 
         private static readonly int ShoreSlopeId = Shader.PropertyToID("_ShoreSlope");
 
         private BeachGrid _grid;
-        private TideClock _clock;
-        private WaveDirector _waveDirector;
+        private TideDefense _defense;
+        private BalanceData _balance;
+        private Core.GameState _state;
         private Transform _oceanTransform;
-        private MeshFilter _landFilter;
-        private Mesh _landMesh;
 
-        private Vector3[] _landVerts;
-        private Color32[] _landColors;
-        private Vector2[] _landUvs;
-        private float[] _cornerSurf;
-        private float[] _cornerDepth;
-        private float[] _cornerRim;
-        private int[] _landTris;
+        private Mesh _sheetMesh;
+        private Vector3[] _sheetVerts;
+        private Color32[] _sheetColors;
+        private Vector2[] _sheetUvs;
 
-        // 3D curling wave crest wall
         private GameObject _waveWallGo;
         private Mesh _waveWallMesh;
         private Vector3[] _wallVerts;
         private Color32[] _wallColors;
         private Vector2[] _wallUvs;
         private int[] _wallTris;
-        private const int WallSegX = 72;
-        private const int WallRings = 7;
 
         // Crest profile from back tail -> lip -> curling foam front
         private static readonly float[] ProfZ = { -2.6f, -1.5f, -0.55f, 0.05f, 0.40f, 0.50f, 0.22f };
@@ -47,75 +48,70 @@ namespace BeforeTheTide.Water
 
         private bool _initialized;
         private float _seaOffset;
+        private float _seaY;
+        private float _sheetZ = SeaJoinZ;
+        private float _sheetDepth;
+        private float _crestAlpha;
+        private float _crestZ;
+        private float _crestHeight;
 
-        public void SetWaveDirector(WaveDirector wd)
+        public float SeaY => _seaY;
+
+        /// <summary>World height of the wave this stage sends, later waves a little taller.</summary>
+        public float WaveHeight
         {
-            _waveDirector = wd;
+            get
+            {
+                float step = (float)_defense.Wave / _defense.TotalWaves;
+                return _balance.WaveHeightByStage[_state.Stage - 1] * Mathf.Lerp(0.72f, 1f, step);
+            }
         }
 
-        public void Initialize(BeachGrid grid, TideClock clock, Transform oceanTransform, MeshFilter landFilter, Material oceanMat, Material landMat)
+        public void Initialize(BeachGrid grid, TideDefense defense, BalanceData balance, Core.GameState state, Transform oceanTransform, MeshFilter sheetFilter, Material oceanMat, Material landMat)
         {
             _grid = grid;
-            _clock = clock;
+            _defense = defense;
+            _balance = balance;
+            _state = state;
             _oceanTransform = oceanTransform;
-            _landFilter = landFilter;
 
-            if (_oceanTransform != null)
-            {
-                var omf = _oceanTransform.GetComponent<MeshFilter>();
-                var omr = _oceanTransform.GetComponent<MeshRenderer>();
-                if (omf != null && omf.sharedMesh == null)
-                {
-                    omf.sharedMesh = BuildOceanPlaneMesh(64, 24, 90f, 32f);
-                }
-                if (omr != null && oceanMat != null)
-                {
-                    omr.sharedMaterial = oceanMat;
-                    var props = new MaterialPropertyBlock();
-                    props.SetFloat(ShoreSlopeId, _grid.SlopeCmPerRow * _grid.CmToWorldY);
-                    omr.SetPropertyBlock(props);
-                }
-            }
+            _oceanTransform.GetComponent<MeshFilter>().sharedMesh = BuildOceanPlaneMesh(64, 24, 110f, 40f);
+            var omr = _oceanTransform.GetComponent<MeshRenderer>();
+            if (oceanMat != null) omr.sharedMaterial = oceanMat;
+            var props = new MaterialPropertyBlock();
+            props.SetFloat(ShoreSlopeId, _grid.SlopeY);
+            omr.SetPropertyBlock(props);
 
-            int count = _grid.CellCount;
-            // One quad per cell plus a strip that joins the first row to the sea
-            int quads = count + _grid.Width;
-            _landVerts = new Vector3[quads * 4];
-            _landColors = new Color32[quads * 4];
-            _landUvs = new Vector2[quads * 4];
-            _landTris = new int[quads * 6];
-            int corners = (_grid.Width + 1) * (_grid.Height + 1);
-            _cornerSurf = new float[corners];
-            _cornerDepth = new float[corners];
-            _cornerRim = new float[corners];
-
-            for (int i = 0; i < quads; i++)
-            {
-                int vb = i * 4;
-                int tb = i * 6;
-                _landTris[tb + 0] = vb + 0;
-                _landTris[tb + 1] = vb + 2;
-                _landTris[tb + 2] = vb + 1;
-                _landTris[tb + 3] = vb + 2;
-                _landTris[tb + 4] = vb + 3;
-                _landTris[tb + 5] = vb + 1;
-            }
-
-            _landMesh = new Mesh { name = "LandWaterMesh" };
-            _landMesh.MarkDynamic();
-            UpdateLandWaterMesh();
-            _landMesh.SetTriangles(_landTris, 0, true);
-
-            if (_landFilter != null)
-            {
-                _landFilter.sharedMesh = _landMesh;
-                var lmr = _landFilter.GetComponent<MeshRenderer>();
-                if (lmr != null && landMat != null)
-                    lmr.sharedMaterial = landMat;
-            }
-
+            BuildSheet(sheetFilter, landMat);
             BuildWaveCrestWall(landMat);
             _initialized = true;
+        }
+
+        private void BuildSheet(MeshFilter filter, Material mat)
+        {
+            int vx = SheetCols + 1;
+            _sheetVerts = new Vector3[vx * (SheetRows + 1)];
+            _sheetColors = new Color32[_sheetVerts.Length];
+            _sheetUvs = new Vector2[_sheetVerts.Length];
+            var tris = new int[SheetCols * SheetRows * 6];
+            int ti = 0;
+            for (int r = 0; r < SheetRows; r++)
+            {
+                for (int x = 0; x < SheetCols; x++)
+                {
+                    int i = r * vx + x;
+                    tris[ti++] = i; tris[ti++] = i + vx; tris[ti++] = i + 1;
+                    tris[ti++] = i + vx; tris[ti++] = i + vx + 1; tris[ti++] = i + 1;
+                }
+            }
+            _sheetMesh = new Mesh { name = "FloodSheetMesh" };
+            _sheetMesh.MarkDynamic();
+            _sheetMesh.SetVertices(_sheetVerts);
+            _sheetMesh.SetTriangles(tris, 0, false);
+            filter.sharedMesh = _sheetMesh;
+            var mr = filter.GetComponent<MeshRenderer>();
+            if (mat != null) mr.sharedMaterial = mat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
         private void BuildWaveCrestWall(Material landMat)
@@ -154,7 +150,7 @@ namespace BeforeTheTide.Water
 
             _waveWallMesh = new Mesh { name = "WaveCrestWallMesh" };
             _waveWallMesh.MarkDynamic();
-            UpdateWaveCrestWallGeometry(0f, 1f, 0f, false);
+            UpdateCrestGeometry(0f, 1f, 0f, false);
             _waveWallMesh.SetTriangles(_wallTris, 0, true);
             _waveWallGo.GetComponent<MeshFilter>().sharedMesh = _waveWallMesh;
             _waveWallGo.SetActive(false);
@@ -208,73 +204,107 @@ namespace BeforeTheTide.Water
 
         private void LateUpdate()
         {
-            if (!_initialized || _grid == null || _clock == null) return;
+            if (!_initialized) return;
+            float dt = Time.deltaTime;
+            var phase = _defense.Phase;
 
-            if (_oceanTransform != null)
+            float tide = (_defense.Wave - 1 + (phase == TidePhase.Calm ? _defense.PhaseProgress : 1f)) / _defense.TotalWaves;
+            float pull = phase == TidePhase.Warning ? -SeaPullBack : phase == TidePhase.Surge ? SeaPullBack * 0.7f : 0f;
+            _seaOffset = Mathf.Lerp(_seaOffset, pull + Mathf.Lerp(_balance.LowTideCm, _balance.HighTideCm, tide) * _balance.CmToWorldY, 1f - Mathf.Exp(-1.8f * dt));
+            _seaY = _seaOffset + Mathf.Sin(Time.time * 1.4f) * 0.02f;
+            Vector3 pos = _oceanTransform.position;
+            pos.y = _seaY;
+            _oceanTransform.position = pos;
+
+            PoseWave(phase, dt);
+            _waveWallGo.SetActive(_crestAlpha > 0.01f);
+            if (_crestAlpha > 0.01f) UpdateCrestGeometry(_crestZ, _crestHeight, _crestAlpha, _defense.IsFinalWave);
+            UpdateSheet();
+
+            // Wet sand follows the water in at once and dries slowly after it
+            float reach = Mathf.Max(1f, _sheetZ);
+            _grid.WetLineZ = reach > _grid.WetLineZ ? reach : Mathf.MoveTowards(_grid.WetLineZ, reach, dt * 0.45f);
+        }
+
+        private void PoseWave(TidePhase phase, float dt)
+        {
+            float full = WaveHeight;
+            float p = _defense.PhaseProgress;
+            float wallZ = _grid.WallZ - 0.55f;
+
+            if (phase == TidePhase.Warning)
             {
-                float surgeLift = Mathf.Sin(Time.time * 1.4f) * 0.02f;
-                Vector3 pos = _oceanTransform.position;
-                _seaOffset = Mathf.Lerp(_seaOffset, TargetSeaOffset(), 1f - Mathf.Exp(-1.8f * Time.deltaTime));
-                pos.y = _clock.SeaLevelCm * _grid.CmToWorldY + surgeLift + _seaOffset;
-                _oceanTransform.position = pos;
+                _crestZ = Mathf.Lerp(-8f - full * 1.6f, -2.6f, p * p);
+                _crestHeight = full * Mathf.Lerp(0.15f, 0.85f, p);
+                _crestAlpha = Mathf.SmoothStep(0f, 0.94f, p * 2f);
+                return;
             }
-
-            UpdateLandWaterMesh();
-            UpdateWaveCrestWall();
-        }
-
-        private float TargetSeaOffset()
-        {
-            if (_waveDirector == null) return 0f;
-            if (_waveDirector.Phase == WavePhase.Preview) return -SeaPullBack;
-            return _waveDirector.Phase == WavePhase.Surge ? SeaPullBack * 0.7f : 0f;
-        }
-
-        private void UpdateWaveCrestWall()
-        {
-            if (_waveWallGo == null || _waveDirector == null) return;
-            var phase = _waveDirector.Phase;
-            if (phase == WavePhase.Idle)
+            if (phase == TidePhase.Surge)
             {
-                if (_waveWallGo.activeSelf) _waveWallGo.SetActive(false);
+                float arrive = Mathf.Clamp01(p / ArriveAt);
+                _crestZ = Mathf.Lerp(-2.6f, wallZ, arrive * arrive * (3f - 2f * arrive)) + Mathf.Sin(Time.time * 5f) * 0.08f * arrive;
+                _crestHeight = full * Mathf.Lerp(0.85f, 1.1f, p);
+                _crestAlpha = 0.94f;
+                _sheetZ = Mathf.Max(SeaJoinZ, _crestZ + 0.3f);
+                _sheetDepth = full * 0.30f * arrive;
+                return;
+            }
+            if (phase == TidePhase.Breach)
+            {
+                float run = 1f - Mathf.Pow(1f - Mathf.Clamp01(p / 0.55f), 2f);
+                _crestZ = Mathf.Lerp(wallZ, _grid.CastleZ, run);
+                _crestHeight = full * Mathf.Lerp(1f, 0.15f, p);
+                _crestAlpha = 0.94f * (1f - Mathf.Clamp01((p - 0.5f) / 0.5f));
+                _sheetZ = _crestZ + 0.8f;
+                _sheetDepth = full * Mathf.Lerp(0.30f, 0.08f, p);
                 return;
             }
 
-            if (!_waveWallGo.activeSelf) _waveWallGo.SetActive(true);
-
-            var spec = _waveDirector.CurrentWave;
-            float baseHeight = Mathf.Clamp(spec.HeightCm * 0.022f, 0.42f, 2.5f);
-            bool isBoss = spec.IsBossWave || spec.IsGreatTide;
-
-            if (phase == WavePhase.Preview)
-            {
-                float p = _waveDirector.PreviewProgress01;
-                float h = baseHeight * Mathf.Lerp(0.10f, 0.90f, p);
-                float z = Mathf.Lerp(-9.0f, -2.2f, p * p);
-                float alpha = Mathf.SmoothStep(0f, 0.94f, p * 2f);
-                UpdateWaveCrestWallGeometry(z, h, alpha, isBoss);
-            }
-            else
-            {
-                float p = _waveDirector.SurgeProgress01;
-                float targetZ = Mathf.Max(1.2f, _waveDirector.MaxFloodedRow + 0.65f);
-                float z = Mathf.Lerp(-2.2f, targetZ, Mathf.SmoothStep(0f, 1f, p));
-                float h = baseHeight * (p < 0.72f ? Mathf.Lerp(0.9f, 1.15f, p / 0.72f) : Mathf.Lerp(1.15f, 0.25f, (p - 0.72f) / 0.28f));
-                float alpha = p < 0.75f ? 0.94f : Mathf.Lerp(0.94f, 0f, (p - 0.75f) / 0.25f);
-                UpdateWaveCrestWallGeometry(z, h, alpha, isBoss);
-            }
+            // Held or washed out: everything slides back into the sea
+            float ease = 1f - Mathf.Exp(-2.6f * dt);
+            _crestAlpha = Mathf.MoveTowards(_crestAlpha, 0f, dt * 1.6f);
+            _crestHeight = Mathf.Lerp(_crestHeight, 0f, ease * 1.6f);
+            _crestZ = Mathf.Lerp(_crestZ, SeaJoinZ - 1f, ease);
+            _sheetZ = Mathf.Lerp(_sheetZ, SeaJoinZ, ease * 0.6f);
+            _sheetDepth = Mathf.Lerp(_sheetDepth, 0f, ease);
         }
 
-        private void UpdateWaveCrestWallGeometry(float zFront, float height, float alpha, bool bossTint)
+        private void UpdateSheet()
         {
-            float cmToY = _grid.CmToWorldY;
-            float slope = _grid.SlopeCmPerRow * cmToY;
-            float seaY = _clock.SeaLevelCm * cmToY + _seaOffset - 0.02f;
+            int vx = SheetCols + 1;
+            float left = _grid.ActiveMinX - CrestReach;
+            float right = _grid.ActiveMaxX + 1f + CrestReach;
+            bool hidden = _sheetZ < SeaJoinZ + 0.15f;
+            float now = Time.time;
+            for (int x = 0; x < vx; x++)
+            {
+                float px = Mathf.Lerp(left, right, (float)x / SheetCols);
+                float front = _sheetZ + Mathf.Sin(px * 0.9f + now * 1.3f) * 0.22f + Mathf.Sin(px * 0.37f - now * 0.8f) * 0.18f;
+                for (int r = 0; r <= SheetRows; r++)
+                {
+                    int i = r * vx + x;
+                    float t = (float)r / SheetRows;
+                    float z = Mathf.Lerp(SeaJoinZ, Mathf.Max(SeaJoinZ, front), t);
+                    float depth = _sheetDepth * (1f - t * t) + 0.04f;
+                    _sheetVerts[i] = hidden ? new Vector3(px, -5f, z) : new Vector3(px, Mathf.Max(_seaY + 0.01f, _grid.GroundY(z) + depth), z);
+                    _sheetUvs[i] = new Vector2(r == SheetRows ? 1f : 0f, 0.15f + 0.6f * (1f - t));
+                    _sheetColors[i] = new Color32(255, 255, 255, (byte)(r == 0 ? 0 : 215));
+                }
+            }
+            _sheetMesh.SetVertices(_sheetVerts);
+            _sheetMesh.SetColors(_sheetColors);
+            _sheetMesh.SetUVs(0, _sheetUvs);
+            _sheetMesh.RecalculateBounds();
+        }
+
+        private void UpdateCrestGeometry(float zFront, float height, float alpha, bool bossTint)
+        {
+            float seaY = _seaY - 0.02f;
             float now = Time.time;
             float onLand = Mathf.Clamp01((zFront + 2.2f) / 2.5f);
             float left = _grid.ActiveMinX;
             float right = _grid.ActiveMaxX + 1f;
-            float zScale = Mathf.Lerp(0.7f, 1.25f, Mathf.Clamp01(height * 0.5f));
+            float zScale = 0.7f + height * 0.28f;
             Color tint = bossTint ? new Color(0.72f, 0.74f, 0.92f, alpha) : new Color(1f, 1f, 1f, alpha);
 
             int vx = WallSegX + 1;
@@ -290,7 +320,7 @@ namespace BeforeTheTide.Water
 
                 float ripple = Mathf.Sin(px * 0.85f + now * 2.6f) * 0.16f + Mathf.Cos(px * 0.42f - now * 1.7f) * 0.12f;
                 float localH = Mathf.Max(0f, height * reach * (0.92f + ripple * 0.45f));
-                float baseY = Mathf.Max(seaY, slope * (zHere - 0.5f));
+                float baseY = Mathf.Max(seaY, _grid.GroundY(zHere));
 
                 for (int r = 0; r < WallRings; r++)
                 {
@@ -307,120 +337,6 @@ namespace BeforeTheTide.Water
             _waveWallMesh.SetColors(_wallColors);
             _waveWallMesh.SetUVs(0, _wallUvs);
             _waveWallMesh.RecalculateBounds();
-        }
-
-        /// <summary>
-        /// Flood water is one sheet: neighbouring wet cells share corner height and depth, and only corners
-        /// touching dry ground carry the foam rim (uv.x = 1).
-        /// </summary>
-        private void UpdateLandWaterMesh()
-        {
-            int w = _grid.Width;
-            int h = _grid.Height;
-            float cmToY = _grid.CmToWorldY;
-            ComputeWaterCorners(w, h, cmToY);
-
-            for (int y = 0; y < h; y++)
-            {
-                for (int x = 0; x < w; x++)
-                {
-                    int idx = _grid.Index(x, y);
-                    int vb = idx * 4;
-                    if (_grid.Cells[idx].DisplayWaterDepthCm <= WetThresholdCm)
-                    {
-                        HideQuad(vb, x, y);
-                        continue;
-                    }
-
-                    int c = y * (w + 1) + x;
-                    SetWaterVertex(vb + 0, x, y, c);
-                    SetWaterVertex(vb + 1, x + 1f, y, c + 1);
-                    SetWaterVertex(vb + 2, x, y + 1f, c + w + 1);
-                    SetWaterVertex(vb + 3, x + 1f, y + 1f, c + w + 2);
-                }
-            }
-
-            float seaY = _clock.SeaLevelCm * cmToY + _seaOffset;
-            for (int x = 0; x < w; x++)
-            {
-                int vb = (_grid.CellCount + x) * 4;
-                bool wet = _grid.Cells[x].DisplayWaterDepthCm > WetThresholdCm;
-                if (!wet || Mathf.Min(_cornerSurf[x], _cornerSurf[x + 1]) <= seaY)
-                {
-                    HideQuad(vb, x, 0);
-                    continue;
-                }
-
-                SetWaterVertex(vb + 2, x, 0f, x);
-                SetWaterVertex(vb + 3, x + 1f, 0f, x + 1);
-                for (int k = 0; k < 2; k++)
-                {
-                    _landVerts[vb + k] = new Vector3(x + k, seaY + 0.01f, SeaJoinZ);
-                    _landUvs[vb + k] = new Vector2(_landUvs[vb + 2 + k].x, 0.30f);
-                    _landColors[vb + k] = new Color32(255, 255, 255, 0);
-                }
-            }
-
-            _landMesh.SetVertices(_landVerts);
-            _landMesh.SetColors(_landColors);
-            _landMesh.SetUVs(0, _landUvs);
-            _landMesh.RecalculateBounds();
-        }
-
-        private void ComputeWaterCorners(int w, int h, float cmToY)
-        {
-            for (int cy = 0; cy <= h; cy++)
-            {
-                for (int cx = 0; cx <= w; cx++)
-                {
-                    int wet = 0;
-                    int dry = 0;
-                    float surf = 0f;
-                    float depth = 0f;
-                    for (int dy = -1; dy <= 0; dy++)
-                    {
-                        for (int dx = -1; dx <= 0; dx++)
-                        {
-                            int x = cx + dx;
-                            int y = cy + dy;
-                            if (!_grid.InBounds(x, y)) continue;
-                            ref Cell cell = ref _grid.Cells[_grid.Index(x, y)];
-                            float d = cell.DisplayWaterDepthCm;
-                            if (d <= WetThresholdCm)
-                            {
-                                dry++;
-                                continue;
-                            }
-                            wet++;
-                            surf += cell.CellFloorCm + d;
-                            depth += d;
-                        }
-                    }
-
-                    int i = cy * (w + 1) + cx;
-                    _cornerRim[i] = dry > 0 ? 1f : 0f;
-                    _cornerSurf[i] = wet > 0 ? (surf / wet) * cmToY + SurfaceLift : 0f;
-                    _cornerDepth[i] = wet > 0 ? Mathf.Clamp01(depth / wet / FullDepthCm) : 0f;
-                }
-            }
-        }
-
-        private void SetWaterVertex(int v, float x, float z, int corner)
-        {
-            float d = _cornerDepth[corner];
-            _landVerts[v] = new Vector3(x, _cornerSurf[corner], z);
-            _landUvs[v] = new Vector2(_cornerRim[corner], 0.12f + d * 0.88f);
-            _landColors[v] = new Color32(255, 255, 255, (byte)Mathf.Lerp(150f, 238f, d * 1.6f));
-        }
-
-        private void HideQuad(int vb, int x, int y)
-        {
-            var hidden = new Vector3(x, -5f, y);
-            for (int k = 0; k < 4; k++)
-            {
-                _landVerts[vb + k] = hidden;
-                _landColors[vb + k] = default;
-            }
         }
     }
 }

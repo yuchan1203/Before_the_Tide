@@ -9,7 +9,7 @@ namespace BeforeTheTide.Core
     /// </summary>
     public class GameSaveCoordinator
     {
-        private const float AutoSaveIntervalSec = 60f;
+        private const float AutoSaveIntervalSec = 15f;
         private float _autoSaveTimer;
 
         public string StatusText { get; private set; } = "";
@@ -26,31 +26,31 @@ namespace BeforeTheTide.Core
             state.LoadFromSaveData(loaded);
         }
 
-        public async Awaitable SaveAsync(GameState state)
+        public async Awaitable SaveAsync(SaveData data)
         {
-            if (SessionContext.Repository == null || SessionContext.Auth == null || state == null)
+            if (SessionContext.Repository == null || SessionContext.Auth == null || data == null)
                 return;
 
             var res = await SessionContext.Repository.SaveAsync(
                 SessionContext.Auth.UserId,
                 SessionContext.Auth.AccessToken,
-                state.ToSaveData());
+                data);
             StatusText = res.StatusMessage;
         }
 
-        public void TickAutoSave(float unscaledDeltaTime, GameState state)
+        /// <summary>True when it is time for the owner to save.</summary>
+        public bool TickAutoSave(float unscaledDeltaTime)
         {
             _autoSaveTimer += unscaledDeltaTime;
-            if (_autoSaveTimer >= AutoSaveIntervalSec)
-            {
-                _autoSaveTimer = 0f;
-                _ = SaveAsync(state);
-            }
+            if (_autoSaveTimer < AutoSaveIntervalSec) return false;
+            _autoSaveTimer = 0f;
+            return true;
         }
 
         public void ResetSave(GameState state)
         {
             _autoSaveTimer = 0f;
+            SessionContext.InitialSaveData = null;
             SessionContext.Repository?.ClearLocal();
             state?.ResetAll();
         }

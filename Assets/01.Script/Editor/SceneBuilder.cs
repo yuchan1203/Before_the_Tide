@@ -1,7 +1,6 @@
 using BeforeTheTide.Audio;
 using BeforeTheTide.Core;
 using BeforeTheTide.Data;
-using BeforeTheTide.Economy;
 using BeforeTheTide.Grid;
 using BeforeTheTide.Services;
 using BeforeTheTide.UI;
@@ -56,46 +55,6 @@ namespace BeforeTheTide.Editor
             EditorSceneManager.SaveScene(scene, SceneRoot + "/TitleScene.unity");
         }
 
-        public static void BuildSkillTreeScene(TMP_FontAsset font, DesignDatabaseSO db, VisualAssetCatalogSO catalog, SupabaseConfigSO supa)
-        {
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-
-            var camGo = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
-            camGo.tag = "MainCamera";
-            var cam = camGo.GetComponent<Camera>();
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.24f, 0.34f, 0.48f);
-            cam.orthographic = true;
-
-            new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
-
-            var ctrlGo = new GameObject("SkillTreeSceneController", typeof(SkillTreeSceneController));
-            var ctrl = ctrlGo.GetComponent<SkillTreeSceneController>();
-            ctrl.DefaultFont = font;
-            ctrl.DatabaseAsset = db;
-            ctrl.VisualCatalog = catalog;
-            ctrl.SupabaseConfig = supa;
-
-            EditorSceneManager.SaveScene(scene, SceneRoot + "/SkillTreeScene.unity");
-        }
-
-        public static string BuildSkillTreeSceneOnly()
-        {
-            var font = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/ThirdParty/TextMesh Pro/Fonts/주아.asset");
-            var db = UnityEditor.AssetDatabase.LoadAssetAtPath<DesignDatabaseSO>("Assets/03.Data/DesignDatabase.asset");
-            var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualAssetCatalogSO>("Assets/03.Data/VisualAssetCatalog.asset");
-            var supa = UnityEditor.AssetDatabase.LoadAssetAtPath<SupabaseConfigSO>("Assets/03.Data/SupabaseConfig.asset");
-            BuildSkillTreeScene(font, db, catalog, supa);
-            UnityEditor.EditorBuildSettings.scenes = new[]
-            {
-                new UnityEditor.EditorBuildSettingsScene(SceneRoot + "/TitleScene.unity", true),
-                new UnityEditor.EditorBuildSettingsScene(SceneRoot + "/SkillTreeScene.unity", true),
-                new UnityEditor.EditorBuildSettingsScene(SceneRoot + "/GameScene.unity", true)
-            };
-            UnityEditor.AssetDatabase.SaveAssets();
-            return "OK";
-        }
-
         public static void BuildGameScene(TMP_FontAsset font, DesignDatabaseSO db, VisualAssetCatalogSO catalog, SupabaseConfigSO supa, Material sandMat, Material oceanMat, Material landWaterMat)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -118,29 +77,21 @@ namespace BeforeTheTide.Editor
 
             new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
 
-            var terrainGo = new GameObject("TerrainMesh", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider), typeof(TerrainMeshBuilder));
+            var terrainGo = new GameObject("TerrainMesh", typeof(MeshFilter), typeof(MeshRenderer), typeof(TerrainMeshBuilder));
             var oceanGo = new GameObject("OceanWater", typeof(MeshFilter), typeof(MeshRenderer));
             var landWaterGo = new GameObject("LandWater", typeof(MeshFilter), typeof(MeshRenderer));
             var structuresRoot = new GameObject("StructuresRoot");
             var agentsRoot = new GameObject("AgentsRoot");
-            var shellsRoot = new GameObject("ShellDropsRoot");
-            var propsRoot = new GameObject("PropsRoot");
             var envRoot = new GameObject("EnvironmentRoot");
-            var previewGo = new GameObject("PlacementPreview", typeof(PlacementPreview));
             var vfxGo = new GameObject("VfxManager", typeof(VfxManager));
             var audioGo = new GameObject("AudioManager", typeof(AudioManager));
             var hudGo = new GameObject("GameHud", typeof(GameUiController));
 
             var gmGo = new GameObject("GameManager",
                 typeof(GameManager),
-                typeof(GridInput),
-                typeof(TideClock),
-                typeof(WaveDirector),
                 typeof(WaterMeshRenderer),
-                typeof(AppealSystem),
-                typeof(HelperSystem),
-                typeof(StructureViewManager),
-                typeof(AgentVisualManager),
+                typeof(CastleDefenseView),
+                typeof(WorkerCrowdView),
                 typeof(CoastalEnvironmentManager));
 
             var gm = gmGo.GetComponent<GameManager>();
@@ -153,15 +104,9 @@ namespace BeforeTheTide.Editor
             gm.LandWaterMaterial = landWaterMat;
             gm.TerrainBuilder = terrainGo.GetComponent<TerrainMeshBuilder>();
             gm.CameraRig = camGo.GetComponent<CameraRig>();
-            gm.GridInput = gmGo.GetComponent<GridInput>();
-            gm.TideClock = gmGo.GetComponent<TideClock>();
-            gm.WaveDirector = gmGo.GetComponent<WaveDirector>();
             gm.WaterRenderer = gmGo.GetComponent<WaterMeshRenderer>();
-            gm.AppealSystem = gmGo.GetComponent<AppealSystem>();
-            gm.HelperSystem = gmGo.GetComponent<HelperSystem>();
-            gm.StructureViews = gmGo.GetComponent<StructureViewManager>();
-            gm.PlacementPreview = previewGo.GetComponent<PlacementPreview>();
-            gm.AgentViews = gmGo.GetComponent<AgentVisualManager>();
+            gm.CastleView = gmGo.GetComponent<CastleDefenseView>();
+            gm.Crowd = gmGo.GetComponent<WorkerCrowdView>();
             gm.EnvironmentManager = gmGo.GetComponent<CoastalEnvironmentManager>();
             gm.VfxManager = vfxGo.GetComponent<VfxManager>();
             gm.SkyController = lightGo.GetComponent<SkyAndLightingController>();
@@ -171,8 +116,6 @@ namespace BeforeTheTide.Editor
             gm.LandWaterFilter = landWaterGo.GetComponent<MeshFilter>();
             gm.StructuresRoot = structuresRoot.transform;
             gm.AgentsRoot = agentsRoot.transform;
-            gm.ShellDropsRoot = shellsRoot.transform;
-            gm.PropsRoot = propsRoot.transform;
             gm.EnvironmentRoot = envRoot.transform;
             gm.SunLight = light;
 

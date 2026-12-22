@@ -2,113 +2,45 @@ using System;
 
 namespace BeforeTheTide.Data
 {
-    public enum ToolKind
+    public enum WorkerJob
     {
-        Sand = 0,
-        Water = 1
+        Gather = 0,   // sand per second
+        Build = 1,    // wall height per second
+        Water = 2     // wall hardness, a multiplier
     }
 
-    public enum HelperRole
+    public enum UpgradeEffect
     {
-        SandPerSec = 0,
-        WaterPerSec = 1,
-        RepairHpPerSec = 2,
-        NewBuildHpBonusPercent = 3
-    }
-
-    public enum UpgradeBranch
-    {
-        Root = 0,
-        Build = 1,
-        Gather = 2,
-        Defend = 3,
-        Explore = 4
-    }
-
-    public enum UpgradeEffectType
-    {
-        LongEbb = 0,
-        EarlyStart = 1,
-        StrongHands = 2,
-        NeighborFriends = 3,
-        BeachExpand = 4,
-        Foundation = 5,
-        WetSandSecret = 6,
-        SpectatorRumor = 7,
-        UnlockBuilding = 8,
-        ReadSea = 9,
-        ShellEye = 10,
-        SeaGlassLens = 11,
-        PrepareGreatTide = 12,
-        LuckyBottle = 13,
-        UnlockAction = 14,
-        UnlockActiveSkill = 15,
-        CoreShield = 16,
-        DeepTrench = 17,
-        FastDrain = 18,
-        SweepRadius = 19,
-        StrongWall = 20
+        None = 0,
+        ClickPower = 1,
+        ClickShare = 2,
+        HoldDig = 3,
+        GatherMult = 4,
+        BuildMult = 5,
+        WaterMult = 6,
+        AllMult = 7,
+        HireDiscount = 8,
+        KeepWall = 9,
+        ErosionCut = 10,
+        BraceTap = 11,
+        BraceMax = 12,
+        LongEbb = 13,
+        WaveReward = 14,
+        Fever = 15,
+        FeverLength = 16,
+        CallWave = 17
     }
 
     [Serializable]
-    public class BuildingData
+    public class WorkerData
     {
         public string Id;
         public string DisplayName;
-        public float HeightPerLevelCm;
-        public double BaseSandCost;
-        public double BaseWaterCost;
-        public double BaseShellCost;
-        public float SandCostGrowth = 1f;
-        public float WaterCostGrowth = 1f;
-        public float HpPerLevel;
-        public double AppealBase;
-        public float AppealGrowth = 1f;
-        public int BaseMaxLevel = 1;
-        public bool FoundationScalesMaxLevel;
-        public bool IsDraggable;
-        public double DigSandReward;
-        public bool IsOneWaveTemporary;
-        public bool IsFlagAttachment;
-        public bool IsShellDecor;
-        public bool IsDrain;
-        public bool IsGate;
-        public bool IsPier;
-        public bool IsStackable;
-        public int UnlockTide = 1;
-        public string UnlockUpgradeId;
-        public string RoleSummary;
-        public string TintHex = "#C8A26E";
-        public string HotkeyLabel;
-    }
-
-    [Serializable]
-    public class ToolData
-    {
-        public string Id;
-        public string DisplayName;
-        public ToolKind Kind;
-        public double Power;
-        public double ShellCost;
-        public bool TrenchDoubleCell;
-        public bool TowerDoubleFloor;
-        public int TierIndex;
-        public string Note;
-    }
-
-    [Serializable]
-    public class HelperData
-    {
-        public string Id;
-        public string DisplayName;
-        public HelperRole Role;
-        public double ValuePerUnit;
-        public double BaseShellCost;
-        public float CostGrowth = 1.15f;
-        public int MaxCount; // 0 = unlimited
-        public int[] Milestones = new[] { 10, 25, 50 };
-        public int UnlockTide = 1;
-        public string Description;
+        public WorkerJob Job;
+        public int Tier;             // 0..4, one per beach tier
+        public double Output;
+        public double BaseCost;
+        public int UnlockStage = 1;
         public string ShirtHex = "#F6C744";
     }
 
@@ -116,165 +48,102 @@ namespace BeforeTheTide.Data
     public class UpgradeData
     {
         public string Id;
-        public UpgradeBranch Branch;
         public string DisplayName;
         public string Description;
-        public int BaseCost;
-        public float CostGrowth = 1f;
-        public int[] FixedCosts;
+        public double BaseCost;
+        public double CostGrowth = 1.0;
         public int MaxLevel = 1;
-        public int MinTide = 1;
+        public int MinStage = 1;
         public string RequiresUpgradeId;
-        public int RequiresBeachLevel;
-        public int RequiresTowerFloor;
-        public bool RequiresLighthouseBuilt;
-        public UpgradeEffectType EffectType;
-        public float EffectValue;
-        public string TargetId;
-        public bool IsActionUnlock;
+        public UpgradeEffect Effect;
+        public double EffectValue;
+        public string IconId;
         public float TreeX;
         public float TreeY;
-        public string IconTag;
     }
 
     [Serializable]
     public class TideData
     {
-        public int TideNumber = 1;
+        public int Tier;
         public string Title;
-        public string UnlockSummary;
         public string SkyColorHex = "#CFEAF5";
         public string SunColorHex = "#FFF4DC";
         public string AmbientColorHex = "#D8E8EE";
         public float SunPitch = 42f;
         public float SunYaw = -30f;
         public float SunIntensity = 1.8f;
-        public float WaveHeightOverride;
-        public float WaveVolumeOverride;
-        public int TargetSeaGlass;
-        public bool IsNightFinale;
     }
 
-    [Serializable]
-    public class TipData
-    {
-        public string Id;
-        public string Text;
-        public int MinTide = 1;
-        public string ConditionKey;
-    }
-
+    /// <summary>Everything tunable that is not a worker or an upgrade. Defaults here are what the asset is built from.</summary>
     [Serializable]
     public class BalanceData
     {
+        public int MaxStage = 10;
+
+        // Wave strength against wall strength (height x hardness)
+        // Tuned per stage with PlaytestBot so an ordinary player breaks through a little late, not never
+        public double[] WavePowerByStage = { 30, 720, 2.2e4, 5e5, 1.5e7, 1.4e8, 3.8e9, 6.3e10, 7.4e12, 1.1e15 };
+        public double WaveStepGrowth = 0.25;     // each later wave of a stage adds this share
+        public double FinalWaveMult = 1.5;
+        public double EndingWaveMult = 15.0;     // the very last wave, sized for a beach full of robots
+
+        // Pace, in seconds
+        public float CalmSec = 11f;
+        public float FirstCalmSec = 26f;         // the very first wave waits for the player to learn digging
+        public float WarningSec = 3f;
+        public float SurgeSec = 4.5f;
+        public float BreachSec = 2.2f;
+
+        // The player's own hands
+        public double BaseClickSand = 1.0;
+        public double BaseBuildPerSec = 0.4;
+
+        // What a surge does to the wall
+        public double ErosionPerSurge = 0.30;
+        public double MaxErosionPressure = 1.5;
+        public double WallKeptOnBreach = 0.5;
+
+        // Tapping during a surge
+        public double BracePerTap = 0.05;
+        public double BraceMax = 0.5;
+        public double BraceDecayPerSec = 0.08;
+
+        // Rewards
+        public double WaveRewardSec = 6.0;       // seconds of income
+        public double WaveRewardBase = 8.0;      // grows with the stage
+        public double WaveRewardStageGrowth = 5.0;
+        public double StageClearRewardMult = 3.0;
+        public double BreachRewardMult = 0.5;
+        public double EarlyCallBonus = 0.5;
+
+        public double HoldPressesPerSec = 5.0;
+
+        public int HireableTiersPerJob = 2;      // older workers keep working but leave the shop
+        public double WorkerCostGrowth = 1.15;
+        public int[] Milestones = { 10, 25, 50, 100 };
+        public double MilestoneMult = 2.0;
+
+        public double FeverPerClick = 1.6;
+        public float FeverSec = 8f;
+        public double FeverMult = 2.0;
+
+        // Beach. The stage is five looks wide; the camera backs off much slower than the wave grows
         public int GridWidth = 40;
         public int GridHeight = 24;
         public float GroundSlopeCmPerRow = 4f;
         public float CmToWorldY = 0.025f;
-
         public float LowTideCm = -8f;
-        public float HighTideCm = 12f;
-        public float BaseRunDurationSec = 180f;
-        public float LongEbbBonusSecPerLv = 2.5f;
-        public float GreatTideDurationSec = 600f;
-        public double BaseStartSand = 25.0;
-        public double BaseStartWater = 8.0;
-        public int MaxStage = 10;
-        public float BasePassiveSandPerSec = 2.0f;
-        public float BasePassiveWaterPerSec = 0.6f;
-        public double WaveClearSandBonus = 15.0;
-        public double WaveClearWaterBonus = 4.0;
-        public float BaseSeaGlassPerSec = 0.30f;
-        public float SeaGlassStageGrowth = 1.35f;
-        public float VictorySeaGlassMult = 1.5f;
-        public int DigsPerTrenchLevel = 4;
-        public float SmartRepairThreshold = 0.98f;
-        public float EbbHealRatio = 0.30f;
-        public int CheckpointInterval = 5;
-
-        // Starter kit: upgrades granted at level >= 1 on every new/loaded save.
-        // Parents must be included so the skill tree never shows an owned node under an unowned parent.
-        public string[] StarterUpgradeIds = new[]
-        {
-            "core_seed", "unlock_water_wall",
-            "strong_hands", "unlock_hold_dig", "unlock_drag_build",
-            "core_shield", "unlock_trench", "unlock_sandbag"
-        };
-        public float CoreCastleBaseHp = 32f;
-        public float FeverChargeMax = 100f;
-        public float FeverDurationSec = 10f;
-        public float FeverMultiplier = 2.0f;
-        public float EarlyWaveShellBonus = 0.5f;
-        public float BaseDriftBottleChance = 0.25f;
-
-        public float WaveIntervalSec = 12f;
-        public float WavePreviewSec = 3.0f;
-        public float WaveSurgeSec = 4.5f;
-        public float LiveResolveIntervalSec = 0.2f;
-        public float LiveSurgeStartRatio = 0.35f;
-        public float LiveDamageScale = 1.35f;
-        public float BuildBlockWaterDepthCm = 1.0f;
-        public float SlowMoScale = 0.35f;
-        public float SlowMoSec = 0.7f;
-        public float NearMissCm = 3.0f;
-        public int NearMissShellPerStage = 5;
-        public float WaveDrainAnimSec = 8f;
-        public float WetSandDrySec = 18f;
-
-        public float RapidTampCooldownSec = 22f;
-        public float RapidTampHealRatio = 0.45f;
-        public float RapidTampShieldSec = 5f;
-        public float RapidTampDamageMult = 0.5f;
-        public float WaveBreakerCooldownSec = 28f;
-        public float WaveBreakerCutRatio = 0.40f;
-        public float WaveBreakerDamageMult = 0.55f;
-
-        public float WaveBaseHeightCm = 10f;
-        public float WaveHeightPerTideCm = 6f;
-        public float WaveBaseVolume = 60f;
-        public float WaveVolumeGrowth = 1.5f;
-
-        public int BigWaveEveryN = 5;
-        public float BigWaveHeightMult = 1.5f;
-        public float BigWaveVolumeMult = 3f;
-
-        public float HighTideWaveHeightMult = 2f;
-        public float HighTideWaveVolumeMult = 10f;
-
-        public float GreatTideHeightMult = 2.5f;
-        public float GreatTideVolumeMult = 20f;
-
-        public float WaterDistanceRate = 0.04f;
-        public float RuinsHeightRatio = 0.3f;
-        public float RuinsRebuildCostRatio = 0.5f;
-
-        public double RepairSandCost = 2.0;
-        public float RepairHpGain = 14f;
-        public float RepairHpThreshold = 0.5f;
-
-        public float OvertopDamageMult = 3f;
-        public float AdjacentDamageMult = 1f;
-        public float FrontRowAdjacentMult = 2f;
-        public float StandingWaterDamagePerSec = 0.5f;
-
-        public float NaturalSeepageCmPerSec = 2f;
-        public float DrainChannelBonusCmPerSec = 8f;
-
-        public double ShellPerAppealSec = 0.1;
-        public float WaveShellVolumeDivisor = 40f;
-        public int MaxSpectatorsVisual = 60;
-        public int MaxHelpersVisual = 30;
-
-        public double SettlementAppealMult = 60.0;
-        public double SettlementShellMult = 0.2;
-        public double SettlementTowerFloorMult = 50.0;
-
-        public int[] BeachTierWidths = new[] { 8, 14, 22, 30, 40 };
-        public int[] BeachTierHeights = new[] { 8, 10, 14, 18, 24 };
-        public float[] BeachTierOrthoSizes = new[] { 4.8f, 6.8f, 9.6f, 12.6f, 15.8f };
-        public float EndingOrthoSize = 19.0f;
-
-        public int CoreCastleX = 20;
-        public int CoreCastleY = 5;
+        public float HighTideCm = 2f;
+        public int CastleX = 20;
+        public int[] BeachTierWidths = { 10, 14, 20, 28, 36 };
+        public int[] BeachTierHeights = { 9, 11, 14, 18, 23 };
+        public float[] CameraSizeByTier = { 5.0f, 6.2f, 7.6f, 9.2f, 11.0f };
+        public float[] CastleZByTier = { 5.5f, 6.3f, 7.8f, 9.8f, 12.5f };
+        public float[] WallZByTier = { 2.8f, 2.9f, 3.3f, 3.8f, 4.4f };
+        public float[] WallWidthByTier = { 7f, 10f, 14f, 19f, 26f };
+        public float[] WallHeightByTier = { 0.9f, 1.4f, 2.2f, 3.3f, 4.8f };
+        public float[] WaveHeightByStage = { 0.55f, 0.75f, 1.05f, 1.4f, 1.9f, 2.5f, 3.2f, 4.1f, 5.2f, 6.5f };
+        public float EndingCameraSize = 13f;
     }
 }

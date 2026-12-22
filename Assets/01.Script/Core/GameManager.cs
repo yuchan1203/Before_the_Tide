@@ -1,11 +1,9 @@
 using System;
-using System.Collections.Generic;
 using BeforeTheTide.Audio;
-using BeforeTheTide.Build;
 using BeforeTheTide.Data;
+using BeforeTheTide.Defense;
 using BeforeTheTide.Economy;
 using BeforeTheTide.Grid;
-using BeforeTheTide.Prestige;
 using BeforeTheTide.Services;
 using BeforeTheTide.UI;
 using BeforeTheTide.Visuals;
@@ -16,9 +14,10 @@ using UnityEngine.SceneManagement;
 
 namespace BeforeTheTide.Core
 {
+    /// <summary>Owns the scene references, builds the rules, and is the one door the UI changes state through.</summary>
     public class GameManager : MonoBehaviour
     {
-        public static GameManager Instance { get; private set; }
+        private const float MaxRuleStep = 0.05f;
 
         [Header("Data & Config")]
         public DesignDatabaseSO DatabaseAsset;
@@ -34,15 +33,9 @@ namespace BeforeTheTide.Core
         [Header("Scene References")]
         public TerrainMeshBuilder TerrainBuilder;
         public CameraRig CameraRig;
-        public GridInput GridInput;
-        public TideClock TideClock;
-        public WaveDirector WaveDirector;
         public WaterMeshRenderer WaterRenderer;
-        public AppealSystem AppealSystem;
-        public HelperSystem HelperSystem;
-        public StructureViewManager StructureViews;
-        public PlacementPreview PlacementPreview;
-        public AgentVisualManager AgentViews;
+        public CastleDefenseView CastleView;
+        public WorkerCrowdView Crowd;
         public CoastalEnvironmentManager EnvironmentManager;
         public VfxManager VfxManager;
         public SkyAndLightingController SkyController;
@@ -52,277 +45,184 @@ namespace BeforeTheTide.Core
         public MeshFilter LandWaterFilter;
         public Transform StructuresRoot;
         public Transform AgentsRoot;
-        public Transform ShellDropsRoot;
-        public Transform PropsRoot;
         public Transform EnvironmentRoot;
         public Light SunLight;
 
         public GameDesignDatabase Database { get; private set; }
         public GameState State { get; private set; }
-        public RunState Run { get; private set; }
+        public SandEconomy Economy { get; private set; }
+        public TideDefense Defense { get; private set; }
         public BeachGrid Grid { get; private set; }
-        public Wallet Wallet { get; private set; }
-        public FeverSystem Fever { get; private set; }
-        public ClickHarvester Harvester { get; private set; }
-        public BuildSystem Build { get; private set; }
-        public RepairSystem Repair { get; private set; }
-        public DamageSystem Damage { get; private set; }
-        public ShellDrops Shells { get; private set; }
-        public ActiveSkillSystem ActiveSkills { get; private set; }
-        public SettlementSystem Settlement { get; private set; }
-        public UpgradeShopSystem Shop { get; private set; }
-
+        public GameFeedback Feedback { get; private set; }
         public bool IsReady { get; private set; }
-        public SettlementSummary LastSettlement { get; private set; }
-        public string SaveStatusText => _saveCoordinator.StatusText;
-        public float TimeSpeed => _timeController.TimeSpeed;
-        public int StructuresCollapsedThisWave => _feedback != null ? _feedback.StructuresCollapsedThisWave : 0;
+        public bool IsPaused => _time.IsPaused;
+        public string SaveStatusText => _save.StatusText;
 
-        public event Action OnInitialized;
-        public event Action<int, string, Color> OnFloatingText;
-        public event Action<string> OnTipRequested;
-        public event Action<string, string, BannerTone> OnBanner;
-        public event Action<SettlementSummary> OnShowSettlement;
-        public event Action OnShowEnding;
-        public event Action OnOpenSkillTree;
-        public event Action OnNewRunStarted;
-        public event Action OnToolChanged;
+        /// <summary>Developer panel only: the balance bot plays the real game.</summary>
+        public bool AutoPlay { get; set; }
 
-        private readonly GameSaveCoordinator _saveCoordinator = new GameSaveCoordinator();
-        private readonly GameTimeController _timeController = new GameTimeController();
-        private RunSetupService _runSetup;
-        private GameFeedbackCoordinator _feedback;
-        private ToolInputRouter _inputRouter;
-
-        private bool IsRunBlocked => Run.IsPaused || Run.IsSettling || Run.IsInShop || Run.IsEndingShown;
-
-        private void Awake()
-        {
-            if (Instance != null && Instance != this)
-            {
-                Destroy(gameObject);
-                return;
-            }
-            Instance = this;
-        }
+        private readonly GameSaveCoordinator _save = new GameSaveCoordinator();
+        private readonly GameTimeController _time = new GameTimeController();
+        private readonly PressInput _input = new PressInput();
+        private readonly PlaytestBot _bot = new PlaytestBot();
+        private float _botPressIn;
+        private float _botBuyIn;
 
         private async void Start()
         {
             SessionContext.EnsureInitialized(SupabaseConfig, DatabaseAsset);
-
-            if (SessionContext.Database == null)
-                SessionContext.Database = await SessionContext.DesignProvider.LoadAsync();
-            Database = SessionContext.Database;
-
+            Database = SessionContext.Database ?? await SessionContext.DesignProvider.LoadAsync();
             State = new GameState();
-            Run = new RunState();
+            await _save.LoadInitialAsync(State);
 
-            await _saveCoordinator.LoadInitialAsync(State);
-            State.EnsureStarterUpgrades(Database.Balance.StarterUpgradeIds);
+            Economy = new SandEconomy(Database, State);
+            Defense = new TideDefense(Database, State, Economy);
+            Grid = new BeachGrid(Database.Balance, Database.GetTier(State.Stage));
 
-            GameBootstrapper.ConfigureAudio(this);
-            ApplyRuntimeSystems(GameBootstrapper.CreateAndInitializeSystems(this));
-            GameBootstrapper.InitializeSceneViews(this);
-            ApplyCoordinators(GameBootstrapper.CreateAndBindCoordinators(
-                this,
-                (idx, text, col) => OnFloatingText?.Invoke(idx, text, col),
-                tip => OnTipRequested?.Invoke(tip),
-                () => OnToolChanged?.Invoke(),
-                HandleCoreCastleCollapsed,
-                () => FinishRunAndSettle(true),
-                TriggerTimeEffect,
-                () => _ = SaveGameAsync(),
-                (title, sub, tone) => OnBanner?.Invoke(title, sub, tone),
-                () => IsRunBlocked));
+            AudioManager.SetCatalog(VisualCatalog);
+            AudioManager.SetVolumes(State.MusicVolume, State.SfxVolume);
+            AudioManager.UnlockAndStartAmbience();
+            VfxManager.Initialize(VisualCatalog);
+            SkyController.Initialize(SunLight, CameraRig.GetComponent<Camera>());
+            TerrainBuilder.Initialize(Grid, ToonSandMaterial);
+            CameraRig.Initialize(Grid, Database.Balance);
+            WaterRenderer.Initialize(Grid, Defense, Database.Balance, State, OceanTransform, LandWaterFilter, OceanWaterMaterial, LandWaterMaterial);
+            CastleView.Initialize(Grid, Defense, Database.Balance, VisualCatalog, StructuresRoot);
+            Crowd.Initialize(Database, State, Grid, ToonSandMaterial, AgentsRoot);
+            EnvironmentManager.Initialize(VisualCatalog, Grid, EnvironmentRoot);
 
-            if (HudController != null)
-                HudController.Initialize(this);
+            Feedback = new GameFeedback(State, Grid, Defense, Economy, CameraRig, CastleView, WaterRenderer, VfxManager, AudioManager, _time);
+            Defense.OnStageStarted += HandleStageStarted;
+            Defense.OnStageCleared += HandleStageCleared;
+            Economy.OnHired += (w, n) => Crowd.Sync();
+            HudController.Initialize(this);
 
-            StartRun();
+            SkyController.ApplyTide(Database.GetTide(State.Stage), true);
+            _time.Reset();
+            Defense.StartStage();
             IsReady = true;
-            OnInitialized?.Invoke();
+            if (State.Stage == 1 && State.WallHeight <= 0.0) Feedback.Tip("모래사장을 눌러서 모래를 모아요!");
         }
 
-        private void ApplyRuntimeSystems(GameRuntimeSystems systems)
+        private void HandleStageStarted()
         {
-            Grid = systems.Grid;
-            Wallet = systems.Wallet;
-            Fever = systems.Fever;
-            Harvester = systems.Harvester;
-            Build = systems.Build;
-            Repair = systems.Repair;
-            Damage = systems.Damage;
-            Shells = systems.Shells;
-            ActiveSkills = systems.ActiveSkills;
-            Settlement = systems.Settlement;
-            Shop = systems.Shop;
-        }
-
-        private void ApplyCoordinators(GameCoordinators coordinators)
-        {
-            _runSetup = coordinators.RunSetup;
-            _inputRouter = coordinators.InputRouter;
-            _feedback = coordinators.Feedback;
-        }
-
-        private void HandleCoreCastleCollapsed(int idx)
-        {
-            if (Run.CoreCollapsedThisRun || Run.IsSettling) return;
-            Run.CoreCollapsedThisRun = true;
-            WaveDirector.AbortCurrentWave();
-            CameraRig.SetAnticipation(0f);
-            CameraRig.TriggerShake(0.32f, 0.7f);
-            VfxManager?.PlayCollapseDust(Grid.CellToWorldCenter(idx % Grid.Width, idx / Grid.Width));
-            FinishRunAndSettle(false);
-        }
-
-        public void StartRun()
-        {
-            CompleteRunStart(_runSetup.PrepareAndStartNewRun());
-        }
-
-        public void ContinueExpeditionNextStage()
-        {
-            CompleteRunStart(_runSetup.ContinueToNextStage());
-        }
-
-        private void CompleteRunStart(string startTip)
-        {
-            _timeController.ResetForRun();
-            CameraRig.SetAnticipation(0f);
-            OnNewRunStarted?.Invoke();
-            OnToolChanged?.Invoke();
-
-            if (!string.IsNullOrEmpty(startTip))
-                OnTipRequested?.Invoke(startTip);
-        }
-
-        public void SelectStageAndStart(int stage)
-        {
-            int target = Mathf.Clamp(stage, 1, State.HighestUnlockedStage);
-            State.CurrentStage = target;
-            Run.IsInShop = false;
-            Run.IsSettling = false;
-            Run.IsEndingShown = false;
-            Run.PendingContinueExpedition = false;
-            Run.PendingRestartExpedition = false;
-            _ = SaveGameAsync();
-            StartRun();
-        }
-
-        public void OpenSkillTree() => ReturnToSkillTree();
-
-        public void ReturnToSkillTree() => TransitionToScene("SkillTreeScene");
-
-        public void ReturnToTitle() => TransitionToScene("TitleScene");
-
-        private void TransitionToScene(string sceneName)
-        {
-            _timeController.ResetForSceneExit();
-            SessionContext.InitialSaveData = State.ToSaveData();
-            _ = SaveGameAsync();
-            SceneManager.LoadScene(sceneName);
-        }
-
-        public void CallWaveEarly()
-        {
-            if (!State.IsCallWaveUnlocked || IsRunBlocked) return;
-            if (WaveDirector.Phase != WavePhase.Idle || TideClock.HighTideTriggered) return;
-            if (State.IsFeverUnlocked) Fever.AddCharge(20f);
-            AudioManager?.PlayConfirm();
-            TideClock.TriggerWaveNow(true);
-            OnTipRequested?.Invoke("파도를 미리 불렀어요! 보상 +50%!");
-        }
-
-        public bool TryUseRapidTamp()
-        {
-            if (IsRunBlocked) return false;
-            return ActiveSkills != null && ActiveSkills.TryUseRapidTamp();
-        }
-
-        public bool TryUseWaveBreaker()
-        {
-            if (IsRunBlocked) return false;
-            return ActiveSkills != null && ActiveSkills.TryUseWaveBreaker();
-        }
-
-        private void FinishRunAndSettle(bool victory)
-        {
-            if (Run.IsSettling) return;
-            Run.IsSettling = true;
-            TideClock.IsPaused = true;
-            LastSettlement = Settlement.ComputeAndGrant(victory, Run.WavesClearedThisRun, TideClock.TotalWaves, TideClock.ElapsedSec);
-            Run.PendingContinueExpedition = false;
-            Run.PendingRestartExpedition = !LastSettlement.IsGreatTideEnding;
-            _ = SaveGameAsync();
-
-            if (LastSettlement.IsGreatTideEnding)
+            int tier = Database.GetTier(State.Stage);
+            bool wider = tier > Grid.ActiveTier;
+            if (tier != Grid.ActiveTier)
             {
-                Run.IsEndingShown = true;
+                Grid.SetActiveTier(tier);
+                EnvironmentManager.RefreshBoundaryMarkers();
+                if (wider) CameraRig.PlayExpansionZoomOut(tier);
+                else CameraRig.SnapToBeachTier(tier, false);
+            }
+            Crowd.Sync();
+            SkyController.ApplyTide(Database.GetTide(State.Stage));
+            Save();
+        }
+
+        private void HandleStageCleared(WaveResult r)
+        {
+            if (r.Stage >= Database.MaxStage)
+            {
+                State.EndingSeen = true;
                 CameraRig.FocusEndingOverview();
-                StructureViews.SetNightMode(true);
-                OnShowEnding?.Invoke();
             }
-            else
-            {
-                OnShowSettlement?.Invoke(LastSettlement);
-            }
+            Save();
         }
 
-        public void OpenGlassShopFromSettlement() => OpenSkillTree();
-
-        public void StartNextTideFromShop()
+        public void ContinueToNextStage()
         {
-            Run.IsInShop = false;
-            Run.IsEndingShown = false;
-            Run.PendingContinueExpedition = false;
-            Run.PendingRestartExpedition = false;
-            _ = SaveGameAsync();
-            StartRun();
+            if (State.Stage >= Database.MaxStage) CameraRig.SnapToBeachTier(Grid.ActiveTier);
+            Defense.ContinueToNextStage();
         }
 
-        public void SelectTool(string toolId) => _inputRouter?.SelectTool(toolId);
-        public IReadOnlyList<string> GetVisibleToolOrder() => _inputRouter != null ? _inputRouter.GetVisibleToolOrder() : Array.Empty<string>();
-        public bool IsCurrentToolDraggable() => _inputRouter != null && _inputRouter.IsCurrentToolDraggable();
-        public bool IsCurrentToolRepeatable() => _inputRouter != null && _inputRouter.IsCurrentToolRepeatable();
-        public bool TryBuyEquipmentTool(string toolId) => _inputRouter != null && _inputRouter.TryBuyEquipmentTool(toolId);
+        public void SetPaused(bool paused) => _time.SetPaused(paused);
+        public void SetTimeSpeed(float speed) => _time.SetTimeSpeed(speed);
 
-        public void TriggerTimeEffect(float durationSec, float scale) => _timeController.TriggerTimeEffect(durationSec, scale, Run);
-        public void SetPaused(bool paused) => _timeController.SetPaused(paused, Run, TideClock);
-        public void SetTimeSpeed(float speed) => _timeController.SetTimeSpeed(speed, Run);
-
-        public void DebugUnlockAllForTest()
+        /// <summary>A cleared stage is saved as the next one, so closing the game on the result screen loses nothing.</summary>
+        public void Save()
         {
-            _runSetup?.UnlockAllForTest();
-            OnToolChanged?.Invoke();
+            var data = State.ToSaveData();
+            if (Defense.Phase == TidePhase.Cleared) data.stage = GameBalanceFormulas.ClampStage(Database.Balance, data.stage + 1);
+            SessionContext.InitialSaveData = data;
+            _ = _save.SaveAsync(data);
         }
 
-        public Awaitable SaveGameAsync() => _saveCoordinator.SaveAsync(State);
+        public void LoadFrom(SaveData data)
+        {
+            State.LoadFromSaveData(data);
+            RestartFromState();
+        }
 
         public void ResetSaveCompletely()
         {
-            _saveCoordinator.ResetSave(State);
-            State.EnsureStarterUpgrades(Database.Balance.StarterUpgradeIds);
-            StartRun();
+            _save.ResetSave(State);
+            RestartFromState();
+        }
+
+        public void DebugJumpToStage(int stage)
+        {
+            State.Stage = GameBalanceFormulas.ClampStage(Database.Balance, stage);
+            RestartFromState();
+        }
+
+        private void RestartFromState()
+        {
+            Economy.Recalculate();
+            _time.SetPaused(false);
+            Defense.StartStage();
+        }
+
+        public void ReturnToTitle()
+        {
+            Save();
+            _time.ResetForSceneExit();
+            SceneManager.LoadScene("TitleScene");
         }
 
         private void Update()
         {
             if (!IsReady) return;
+            float unscaled = Time.unscaledDeltaTime;
+            _time.Tick(unscaled);
+            if (IsPaused) return;
 
-            _timeController.Tick(Time.unscaledDeltaTime, Run);
+            if (AutoPlay) TickBot(Time.deltaTime);
+            float hold = 1f / (float)Database.Balance.HoldPressesPerSec;
+            if (Defense.Phase != TidePhase.Cleared && _input.Poll(Economy.Has(UpgradeEffect.HoldDig), hold, unscaled, out var screen))
+                PressAt(Grid.RaycastSand(CameraRig.Camera.ScreenPointToRay(screen)));
 
-            if (!Run.IsPaused && !Run.IsSettling && !Run.IsInShop)
+            // Fast-forward stays exact because the rules always advance in small steps
+            for (float left = Time.deltaTime; left > 0f; left -= MaxRuleStep) Defense.Tick(Mathf.Min(left, MaxRuleStep));
+
+            Feedback.Tick(Time.deltaTime);
+            AudioManager.SetTideProgress((Defense.Wave - 1 + Defense.PhaseProgress) / Defense.TotalWaves);
+            EnvironmentManager.SetSeaLevel(WaterRenderer.SeaY);
+            if (_save.TickAutoSave(unscaled)) Save();
+        }
+
+        private void PressAt(Vector3 at)
+        {
+            Feedback.PlayPress(at, Economy.ClickSand * Economy.Boost);
+            Defense.Press();
+        }
+
+        private void TickBot(float dt)
+        {
+            _botPressIn -= dt;
+            _botBuyIn -= dt;
+            if (Defense.Phase == TidePhase.Cleared)
             {
-                if (State.IsFeverUnlocked) Fever.Tick(Time.deltaTime);
-                ActiveSkills?.Tick(Time.deltaTime);
+                if (State.Stage < Database.MaxStage && _botPressIn < -4f) ContinueToNextStage();
+                return;
             }
-
-            AudioManager?.SetTideProgress(TideClock.NormalizedProgress);
-            EnvironmentManager?.SetSeaLevel(TideClock.SeaLevelCm);
-            _inputRouter?.UpdatePlacementPreview();
-
-            _saveCoordinator.TickAutoSave(Time.unscaledDeltaTime, State);
+            for (; _botPressIn <= 0f; _botPressIn += 1f / (float)_bot.ClicksPerSec)
+            {
+                PressAt(Grid.OnSand(Grid.CenterX + UnityEngine.Random.Range(-2f, 2f), Grid.CastleZ - 1.5f));
+            }
+            if (_botBuyIn > 0f) return;
+            _botBuyIn = _bot.DecideEverySec;
+            _bot.BuyBest(Database, State, Economy);
         }
     }
 }

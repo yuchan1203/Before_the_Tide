@@ -1,6 +1,7 @@
 using System;
 using BeforeTheTide.Data;
-using BeforeTheTide.Prestige;
+using BeforeTheTide.Core;
+using BeforeTheTide.Economy;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -23,7 +24,7 @@ namespace BeforeTheTide.UI
 
         public UpgradeData Data { get; }
         public RectTransform RectTransform { get; }
-        public SkillNodeState State { get; private set; }
+        public NodeState State { get; private set; }
 
         private readonly Image _face;
         private readonly Image _icon;
@@ -63,7 +64,7 @@ namespace BeforeTheTide.UI
                 ? CreateConnectorLine(linesLayer, new Vector2(parentData.TreeX, parentData.TreeY), new Vector2(data.TreeX, data.TreeY))
                 : null;
 
-            float size = data.Id == "core_seed" ? 108f : 92f;
+            float size = data.Id == DefaultDesign.RootUpgradeId ? 108f : 92f;
             string id = data.Id;
             var btn = UiBuilderHelper.CreateButton("Node_" + id, nodesLayer, "", font, NodeText, UiTheme.Paper, UiTheme.Ink, () => onClick?.Invoke(id), false);
             var rt = btn.GetComponent<RectTransform>();
@@ -86,12 +87,12 @@ namespace BeforeTheTide.UI
 
             var chipGo = new GameObject("CostChip", typeof(RectTransform), typeof(Image));
             chipGo.transform.SetParent(btn.transform, false);
-            UiBuilderHelper.SetRect((RectTransform)chipGo.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, -14f), new Vector2(80f, 32f));
+            UiBuilderHelper.SetRect((RectTransform)chipGo.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, -14f), new Vector2(116f, 32f));
             var chip = chipGo.GetComponent<Image>();
             chip.sprite = UiShapes.Pill;
             chip.type = Image.Type.Sliced;
             chip.raycastTarget = false;
-            UiBuilderHelper.CreateIcon("glass", chipGo.transform, 22f, new Vector2(0f, 0.5f), new Vector2(17f, 0f));
+            UiBuilderHelper.CreateIcon("sand", chipGo.transform, 22f, new Vector2(0f, 0.5f), new Vector2(17f, 0f));
             var cost = UiBuilderHelper.CreateText("Cost", chipGo.transform, "", font, NodeText, Color.white);
             cost.rectTransform.offsetMin = new Vector2(26f, 0f);
             cost.rectTransform.offsetMax = new Vector2(-4f, 0f);
@@ -106,25 +107,25 @@ namespace BeforeTheTide.UI
         public void PlayBought() => _motion.Punch(0.26f);
         public void PlayRefused() => _motion.Shake();
 
-        public void ApplyVisualState(SkillNodeState state, int level, int cost, bool isTeaserPadlock, Sprite lockSprite, bool animateNew)
+        public void ApplyVisualState(NodeState state, int level, double cost, bool isTeaserPadlock, Sprite lockSprite, bool animateNew)
         {
             State = state;
-            bool visible = state != SkillNodeState.Hidden || isTeaserPadlock;
+            bool visible = state != NodeState.Hidden || isTeaserPadlock;
             bool wasVisible = _shownOnce && RectTransform.gameObject.activeSelf;
             RectTransform.gameObject.SetActive(visible);
             if (_line != null)
             {
                 _line.gameObject.SetActive(visible);
-                _line.color = state == SkillNodeState.Completed || level > 0 ? LineOwned
-                    : state == SkillNodeState.Purchasable ? LineOpen : LineLocked;
+                _line.color = state == NodeState.Completed || level > 0 ? LineOwned
+                    : state == NodeState.Purchasable ? LineOpen : LineLocked;
             }
             _shownOnce = true;
             if (!visible) return;
             if (animateNew && !wasVisible) _motion.Show(0.12f);
 
-            bool locked = isTeaserPadlock || (state == SkillNodeState.Locked && cost <= 0);
-            bool completed = state == SkillNodeState.Completed;
-            bool buyable = state == SkillNodeState.Purchasable;
+            bool locked = isTeaserPadlock || state == NodeState.Locked;
+            bool completed = state == NodeState.Completed;
+            bool buyable = state == NodeState.Purchasable;
 
             _face.color = locked ? FaceLocked : completed ? UiTheme.GoldSand : buyable ? UiTheme.Paper : UiTheme.PaperShade;
             _icon.sprite = locked && lockSprite != null ? lockSprite : _normalIcon;
@@ -136,7 +137,7 @@ namespace BeforeTheTide.UI
             if (!showCost) return;
             _chip.color = buyable ? UiTheme.Sea : UiTheme.Paper;
             _cost.color = buyable ? Color.white : UiTheme.DangerInk;
-            _cost.text = cost.ToString();
+            _cost.text = NumberFormat.Format(cost);
         }
 
         private static Image CreateConnectorLine(Transform linesLayer, Vector2 a, Vector2 b)
@@ -157,48 +158,8 @@ namespace BeforeTheTide.UI
         private static Sprite ResolveNodeIcon(VisualAssetCatalogSO cat, UpgradeData u)
         {
             if (cat == null || u == null) return null;
-            string iconId = MapUpgradeToIconId(u);
-            var sp = cat.GetIcon(iconId);
-            return sp != null ? sp : cat.GetIcon("glass");
-        }
-
-        private static string MapUpgradeToIconId(UpgradeData u)
-        {
-            if (!string.IsNullOrEmpty(u.TargetId))
-                return u.TargetId;
-
-            switch (u.Id)
-            {
-                case "core_seed": return "core_seed";
-                case "unlock_water_wall": return "wall";
-                case "wet_sand_secret": return "wet_sand";
-                case "foundation": return "foundation";
-                case "strong_hands": return "hands";
-                case "unlock_hold_dig": return "hold_dig";
-                case "unlock_drag_build": return "drag_build";
-                case "early_start": return "early_start";
-                case "unlock_helpers": return "helpers";
-                case "neighbor_friends": return "friends";
-                case "spectator_rumor": return "rumor";
-                case "unlock_equipment": return "equipment";
-                case "skill_rapid_tamp": return "repair";
-                case "core_shield": return "shield";
-                case "long_ebb": return "ebb_clock";
-                case "deep_trench": return "trench";
-                case "fast_drain": return "drain";
-                case "strong_wall": return "seawall";
-                case "unlock_shells": return "shell";
-                case "unlock_sweep": return "sweep";
-                case "shell_eye": return "eye";
-                case "sweep_radius": return "sweep";
-                case "unlock_fever": return "bolt";
-                case "skill_wave_breaker": return "wave_breaker";
-                case "read_sea": return "wave";
-                case "unlock_call_wave": return "call_wave";
-                case "sea_glass_lens": return "lens";
-                case "lucky_bottle": return "bottle";
-                default: return u.IsActionUnlock ? "bolt" : "glass";
-            }
+            var sp = cat.GetIcon(u.IconId);
+            return sp != null ? sp : cat.GetIcon("bolt");
         }
     }
 }

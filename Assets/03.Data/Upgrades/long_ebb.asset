@@ -14,22 +14,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.UpgradeDefSO
   Data:
     Id: long_ebb
-    Branch: 3
     DisplayName: "\uAE34 \uC370\uBB3C"
-    Description: "\uD30C\uB3C4 \uAC04\uACA9 +2.5\uCD08 \uC99D\uAC00"
-    BaseCost: 8
-    CostGrowth: 1.7
-    FixedCosts: 
-    MaxLevel: 8
-    MinTide: 1
-    RequiresUpgradeId: unlock_trench
-    RequiresBeachLevel: 0
-    RequiresTowerFloor: 0
-    RequiresLighthouseBuilt: 0
-    EffectType: 0
-    EffectValue: 2.5
-    TargetId: 
-    IsActionUnlock: 0
+    Description: "\uD30C\uB3C4 \uC0AC\uC774 \uC2DC\uAC04 +1.5\uCD08"
+    BaseCost: 800
+    CostGrowth: 18
+    MaxLevel: 4
+    MinStage: 1
+    RequiresUpgradeId: water_tools
+    Effect: 13
+    EffectValue: 1.5
+    IconId: ebb_clock
     TreeX: 365
-    TreeY: 200
-    IconTag: "[\uAC15\uD654]"
+    TreeY: -82

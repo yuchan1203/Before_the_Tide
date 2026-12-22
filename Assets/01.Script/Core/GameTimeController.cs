@@ -1,63 +1,57 @@
-using BeforeTheTide.Water;
 using UnityEngine;
 
 namespace BeforeTheTide.Core
 {
-    /// <summary>
-    /// Manages time speed, pause state synchronization, and temporary hitstop/slow-mo effects.
-    /// </summary>
+    /// <summary>The only place that writes Time.timeScale during play: speed, pause and hitstop.</summary>
     public class GameTimeController
     {
-        private float _hitstopTimer;
-        private float _hitstopScale = 0.08f;
+        private float _hitstopLeft;
+        private float _hitstopScale;
 
         public float TimeSpeed { get; private set; } = 1f;
+        public bool IsPaused { get; private set; }
 
-        public void ResetForRun()
+        public void Reset()
         {
-            _hitstopTimer = 0f;
-            Time.timeScale = TimeSpeed;
+            _hitstopLeft = 0f;
+            IsPaused = false;
+            Apply();
         }
 
         public void ResetForSceneExit()
         {
-            _hitstopTimer = 0f;
+            _hitstopLeft = 0f;
             Time.timeScale = 1f;
         }
 
-        public void TriggerTimeEffect(float durationSec, float scale, RunState run)
+        public void Hitstop(float durationSec, float scale)
         {
-            if (run == null || run.IsPaused || run.IsSettling || run.IsInShop) return;
-            _hitstopTimer = Mathf.Max(_hitstopTimer, durationSec);
+            if (IsPaused) return;
+            _hitstopLeft = Mathf.Max(_hitstopLeft, durationSec);
             _hitstopScale = Mathf.Clamp(scale, 0.05f, 1f);
-            Time.timeScale = _hitstopScale;
+            Apply();
         }
 
-        public void SetPaused(bool paused, RunState run, TideClock tideClock)
+        public void SetPaused(bool paused)
         {
-            run.IsPaused = paused;
-            if (paused) _hitstopTimer = 0f;
-            if (tideClock != null)
-                tideClock.IsPaused = paused || run.IsSettling || run.IsInShop;
-            Time.timeScale = paused ? 0f : TimeSpeed;
+            IsPaused = paused;
+            _hitstopLeft = 0f;
+            Apply();
         }
 
-        public void SetTimeSpeed(float speed, RunState run)
+        public void SetTimeSpeed(float speed)
         {
             TimeSpeed = Mathf.Clamp(speed, 1f, 20f);
-            if (run == null || !run.IsPaused)
-                Time.timeScale = TimeSpeed;
+            Apply();
         }
 
-        public void Tick(float unscaledDeltaTime, RunState run)
+        public void Tick(float unscaledDeltaTime)
         {
-            if (_hitstopTimer <= 0f || run == null || run.IsPaused || run.IsSettling || run.IsInShop)
-                return;
-
-            _hitstopTimer -= unscaledDeltaTime;
-            Time.timeScale = _hitstopScale;
-            if (_hitstopTimer <= 0f)
-                Time.timeScale = TimeSpeed;
+            if (_hitstopLeft <= 0f) return;
+            _hitstopLeft -= unscaledDeltaTime;
+            Apply();
         }
+
+        private void Apply() => Time.timeScale = IsPaused ? 0f : _hitstopLeft > 0f ? _hitstopScale : TimeSpeed;
     }
 }

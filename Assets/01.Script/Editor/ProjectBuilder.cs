@@ -34,13 +34,11 @@ namespace BeforeTheTide.Editor
             });
 
             SceneBuilder.BuildTitleScene(jua, dbAsset, catalog, supaAsset, catalog.TerrainSandMat, catalog.OceanWaterMat);
-            SceneBuilder.BuildSkillTreeScene(jua, dbAsset, catalog, supaAsset);
             SceneBuilder.BuildGameScene(jua, dbAsset, catalog, supaAsset, catalog.TerrainSandMat, catalog.OceanWaterMat, catalog.LandWaterMat);
 
             EditorBuildSettings.scenes = new[]
             {
                 new EditorBuildSettingsScene(SceneRoot + "/TitleScene.unity", true),
-                new EditorBuildSettingsScene(SceneRoot + "/SkillTreeScene.unity", true),
                 new EditorBuildSettingsScene(SceneRoot + "/GameScene.unity", true)
             };
 

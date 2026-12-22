@@ -77,7 +77,8 @@ namespace BeforeTheTide.Services
 
     public class LocalPlayerDataRepository : IPlayerDataRepository
     {
-        public const string SaveKey = "save_v1";
+        // save_v1 held the old tile-building game; it is left alone and never read
+        public const string SaveKey = "save_v3";
         public string LastSavedText { get; private set; } = "저장 전";
 
         public async Awaitable<SaveData> LoadAsync(string userId, string accessToken)
@@ -97,13 +98,7 @@ namespace BeforeTheTide.Services
             try
             {
                 var data = JsonUtility.FromJson<SaveData>(json);
-                if (data == null) return new SaveData();
-                if (data.version != 1)
-                {
-                    data.version = 1;
-                    data.run = null;
-                }
-                return data;
+                return data != null && data.version == SaveData.CurrentVersion ? data : new SaveData();
             }
             catch
             {
@@ -154,12 +149,7 @@ namespace BeforeTheTide.Services
                 byte[] bytes = Convert.FromBase64String(base64.Trim());
                 string json = Encoding.UTF8.GetString(bytes);
                 var data = JsonUtility.FromJson<SaveData>(json);
-                if (data != null && data.version != 1)
-                {
-                    data.version = 1;
-                    data.run = null;
-                }
-                return data;
+                return data != null && data.version == SaveData.CurrentVersion ? data : null;
             }
             catch
             {
@@ -187,7 +177,7 @@ namespace BeforeTheTide.Services
             {
                 return _databaseAsset.ToRuntimeData();
             }
-            return new GameDesignDatabase(null, null, null, null, null, null, null);
+            return GameDesignDatabase.CreateDefault();
         }
     }
 }

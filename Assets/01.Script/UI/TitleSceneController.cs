@@ -174,7 +174,7 @@ namespace BeforeTheTide.UI
             UiBuilderHelper.SetRect(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -84f), new Vector2(720f, 112f));
             UiMotion.On(title).Show(0.1f);
 
-            var sub = UiBuilderHelper.CreateText("Subtitle", root, "파도가 오기 전에 모래성을 쌓아요", DefaultFont, UiTheme.Heading, UiTheme.Paper);
+            var sub = UiBuilderHelper.CreateText("Subtitle", root, "사촌동생의 모래성을 파도에서 지켜요", DefaultFont, UiTheme.Heading, UiTheme.Paper);
             UiTheme.ApplyOutline(sub);
             UiBuilderHelper.SetRect(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -156f), new Vector2(720f, 36f));
             UiMotion.On(sub).Show(0.25f);
@@ -207,7 +207,7 @@ namespace BeforeTheTide.UI
         {
             SessionContext.Database = await SessionContext.DesignProvider.LoadAsync();
             SessionContext.InitialSaveData = await SessionContext.Repository.LoadAsync(SessionContext.Auth.UserId, SessionContext.Auth.AccessToken);
-            SceneManager.LoadScene("SkillTreeScene");
+            SceneManager.LoadScene("GameScene");
         }
 
         private void Update()

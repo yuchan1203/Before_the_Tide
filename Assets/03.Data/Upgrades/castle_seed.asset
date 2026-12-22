@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61efdfeededdc144a8ddad289decaa3a, type: 3}
+  m_Name: castle_seed
+  m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.UpgradeDefSO
+  Data:
+    Id: castle_seed
+    DisplayName: "\uBAA8\uB798\uC131\uC758 \uC528\uC557"
+    Description: "\uC0AC\uCD0C\uB3D9\uC0DD\uC758 \uBAA8\uB798\uC131\uC744 \uC9C0\uD0A4\uB294
+      \uC5EC\uC815\uC758 \uC2DC\uC791"
+    BaseCost: 0
+    CostGrowth: 1
+    MaxLevel: 1
+    MinStage: 1
+    RequiresUpgradeId: 
+    Effect: 0
+    EffectValue: 0
+    IconId: core_seed
+    TreeX: 0
+    TreeY: 0

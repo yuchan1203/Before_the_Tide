@@ -1,4 +1,3 @@
-using System;
 using BeforeTheTide.Core;
 using TMPro;
 using UnityEngine;
@@ -10,20 +9,16 @@ namespace BeforeTheTide.UI
     {
         private GameManager _gm;
         private TMP_FontAsset _font;
-        private Action _onToolUnlockChanged;
-        private Action _onRefreshAll;
 
         private GameObject _panel;
         private TextMeshProUGUI _speedText;
 
-        public void Build(Transform root, GameManager gm, TMP_FontAsset font, Action onToolUnlockChanged, Action onRefreshAll)
+        public void Build(Transform root, GameManager gm, TMP_FontAsset font)
         {
             _gm = gm;
             _font = font;
-            _onToolUnlockChanged = onToolUnlockChanged;
-            _onRefreshAll = onRefreshAll;
 
-            _panel = UiBuilderHelper.CreatePanel("DebugPanel", root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-272, -310), new Vector2(-10, -58), new Color(0.14f, 0.19f, 0.26f, 0.94f), false).gameObject;
+            _panel = UiBuilderHelper.CreatePanel("DebugPanel", root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-600, -350), new Vector2(-338, -160), new Color(0.14f, 0.19f, 0.26f, 0.94f), false).gameObject;
             var dp = _panel.transform;
 
             _speedText = UiBuilderHelper.CreateText("DbgTitle", dp, "개발 패널 (F1) | x1", _font, 15f, UiTheme.Primary);
@@ -34,20 +29,11 @@ namespace BeforeTheTide.UI
             AddBtn(dp, "x10", 128, -36, 60, () => { _gm.SetTimeSpeed(10f); _speedText.text = "개발 패널 (F1) | x10"; });
             AddBtn(dp, "닫기", 192, -36, 60, () => _panel.SetActive(false));
 
-            AddBtn(dp, "+모래 1000", 8, -72, 120, () => { _gm.Wallet.AddSand(1000, true); _gm.Run.MoundRevealedThisRun = true; _onToolUnlockChanged?.Invoke(); });
-            AddBtn(dp, "+물 500", 134, -72, 118, () => _gm.Wallet.AddWater(500, true));
-
-            AddBtn(dp, "+조개 500", 8, -108, 120, () => _gm.Wallet.AddShells(500, true));
-            AddBtn(dp, "+유리 200", 134, -108, 118, () => { _gm.State.SeaGlass += 200; _gm.State.HasCompletedFirstRun = true; _gm.State.NotifyChanged(); });
-
-            AddBtn(dp, "스킬 쿨 초기화", 8, -144, 120, () => _gm.ActiveSkills?.ResetCooldowns());
-            AddBtn(dp, "즉시 만조", 134, -144, 118, () => _gm.TideClock.TriggerHighTideNow());
-
-            AddBtn(dp, "전체 해금", 8, -180, 120, () => { _gm.DebugUnlockAllForTest(); _onRefreshAll?.Invoke(); });
-            AddBtn(dp, "스킬 트리", 134, -180, 118, () => _gm.OpenSkillTree());
-
-            AddBtn(dp, "스테이지 +1", 8, -216, 120, () => { int maxS = _gm.Database.MaxStage; int ns = Mathf.Min(maxS, _gm.State.CurrentStage + 1); _gm.State.HighestUnlockedStage = Mathf.Max(_gm.State.HighestUnlockedStage, ns); _gm.SelectStageAndStart(ns); });
-            AddBtn(dp, "스테이지 +3", 134, -216, 118, () => { int maxS = _gm.Database.MaxStage; int ns = Mathf.Min(maxS, _gm.State.CurrentStage + 3); _gm.State.HighestUnlockedStage = Mathf.Max(_gm.State.HighestUnlockedStage, ns); _gm.SelectStageAndStart(ns); });
+            AddBtn(dp, "모래 5분치", 8, -72, 120, () => _gm.Economy.Earn(1000.0 + _gm.Economy.GatherPerSec * 300.0));
+            AddBtn(dp, "벽 5분치", 134, -72, 118, () => _gm.State.WallHeight += _gm.Economy.BuildPerSec * 300.0);
+            AddBtn(dp, "스테이지 -1", 8, -108, 120, () => _gm.DebugJumpToStage(_gm.State.Stage - 1));
+            AddBtn(dp, "스테이지 +1", 134, -108, 118, () => _gm.DebugJumpToStage(_gm.State.Stage + 1));
+            AddBtn(dp, "자동 플레이", 8, -144, 244, () => _gm.AutoPlay = !_gm.AutoPlay);
 
             _panel.SetActive(false);
         }

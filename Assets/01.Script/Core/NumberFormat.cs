@@ -1,51 +1,28 @@
-using UnityEngine;
-
 namespace BeforeTheTide.Core
 {
     public static class NumberFormat
     {
+        private static readonly double[] Units = { 1e16, 1e12, 1e8, 1e4 };
+        private static readonly string[] Names = { "경", "조", "억", "만" };
+
+        /// <summary>Korean units with three leading digits: 9,999 / 1.23만 / 45.6억 / 789조.</summary>
         public static string Format(double value)
         {
-            if (double.IsNaN(value) || double.IsInfinity(value)) return "0";
-            bool neg = value < 0.0;
-            double abs = neg ? -value : value;
-            string prefix = neg ? "-" : "";
-
-            if (abs >= 100000000.0)
+            if (double.IsNaN(value) || double.IsInfinity(value) || value < 0.0) return "0";
+            for (int i = 0; i < Units.Length; i++)
             {
-                return prefix + (abs / 100000000.0).ToString("0.##") + "억";
+                if (value < Units[i]) continue;
+                double v = value / Units[i];
+                return (v >= 1000.0 ? v.ToString("N0") : v >= 100.0 ? v.ToString("0") : v >= 10.0 ? v.ToString("0.#") : v.ToString("0.##")) + Names[i];
             }
-            if (abs >= 10000.0)
-            {
-                double man = abs / 10000.0;
-                return prefix + (man >= 100.0 ? man.ToString("0") : man.ToString("0.#")) + "만";
-            }
-            return prefix + System.Math.Floor(abs).ToString("N0");
+            return System.Math.Floor(value).ToString("N0");
         }
 
-        public static string FormatRate(double valuePerSec)
-        {
-            if (valuePerSec <= 0.0001) return "0/초";
-            if (valuePerSec >= 10000.0) return Format(valuePerSec) + "/초";
-            if (valuePerSec >= 10.0) return valuePerSec.ToString("0.#") + "/초";
-            return valuePerSec.ToString("0.0") + "/초";
-        }
+        /// <summary>Same, but keeps a decimal while numbers are tiny.</summary>
+        public static string FormatSmall(double value)
+            => value < 100.0 ? value.ToString("0.#") : Format(value);
 
-        public static string FormatTime(float seconds)
-        {
-            int total = Mathf.Max(0, Mathf.CeilToInt(seconds));
-            int m = total / 60;
-            int s = total % 60;
-            return $"{m:00}:{s:00}";
-        }
-
-        public static string FormatPayback(double cost, double gainPerSec)
-        {
-            if (gainPerSec <= 0.0001) return "";
-            double sec = cost / gainPerSec;
-            if (sec >= 3600.0) return $"{sec / 3600.0:0.0}시간";
-            if (sec >= 60.0) return $"{sec / 60.0:0.0}분";
-            return $"{sec:0}초";
-        }
+        public static string FormatMult(double value)
+            => "x" + (value < 10.0 ? value.ToString("0.##") : value < 100.0 ? value.ToString("0.#") : Format(value));
     }
 }

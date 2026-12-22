@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace BeforeTheTide.UI
 {
-    /// <summary>Outlined words that pop over a cell. Repeats on one spot stack instead of overprinting.</summary>
+    /// <summary>Outlined words that pop over the sand. Repeats on one spot stack instead of overprinting.</summary>
     public class FloatingTextPool : MonoBehaviour
     {
         private const float LifeSec = 0.95f;
@@ -18,7 +18,6 @@ namespace BeforeTheTide.UI
             public Vector3 WorldPos;
             public float Life;
             public float Offset;
-            public int Cell;
         }
 
         private GameManager _gm;
@@ -40,11 +39,8 @@ namespace BeforeTheTide.UI
             fRt.offsetMax = Vector2.zero;
         }
 
-        public void Spawn(int cellIdx, string text, Color color)
+        public void Spawn(Vector3 worldPos, string text, Color color)
         {
-            if (_gm == null || _gm.Grid == null || cellIdx < 0 || cellIdx >= _gm.Grid.CellCount) return;
-            ref var cell = ref _gm.Grid.Cells[cellIdx];
-
             FloatingEntry entry = null;
             for (int i = 0; i < _pool.Count; i++)
             {
@@ -54,8 +50,8 @@ namespace BeforeTheTide.UI
                     entry ??= other;
                     continue;
                 }
-                // Push fresh neighbours on the same cell up so the newest word is always readable
-                if (other.Cell == cellIdx && other.Life > LifeSec * 0.45f) other.Offset += StackPx;
+                // Push fresh neighbours on the same spot up so the newest word is always readable
+                if ((other.WorldPos - worldPos).sqrMagnitude < 0.5f && other.Life > LifeSec * 0.45f) other.Offset += StackPx;
             }
 
             if (entry == null)
@@ -70,10 +66,9 @@ namespace BeforeTheTide.UI
                 _pool.Add(entry);
             }
 
-            entry.WorldPos = _gm.Grid.CellToWorldTop(cell.X, cell.Y) + new Vector3(0f, 0.35f, 0f);
+            entry.WorldPos = worldPos + new Vector3(0f, 0.35f, 0f);
             entry.Life = LifeSec;
             entry.Offset = 0f;
-            entry.Cell = cellIdx;
             entry.Txt.text = text;
             entry.Txt.color = color;
             entry.Rt.localScale = Vector3.zero;

@@ -1,9 +1,8 @@
 using System;
 using System.Collections.Generic;
-using BeforeTheTide.Audio;
 using BeforeTheTide.Core;
 using BeforeTheTide.Data;
-using BeforeTheTide.Prestige;
+using BeforeTheTide.Economy;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -16,13 +15,10 @@ namespace BeforeTheTide.UI
 
         private GameDesignDatabase _db;
         private GameState _state;
-        private UpgradeShopSystem _shop;
+        private SandEconomy _economy;
         private VisualAssetCatalogSO _catalog;
-        private AudioManager _audio;
         private TMP_FontAsset _font;
-        private Action<int> _onDeployStage;
-        private Action _onReturnTitle;
-        private Action _onUpgraded;
+        private Action _onClose;
 
         private GameObject _rootGo;
         private RectTransform _rootRt;
@@ -33,41 +29,24 @@ namespace BeforeTheTide.UI
         private RectTransform _linesLayer;
         private RectTransform _nodesLayer;
 
-        private TextMeshProUGUI _glassText;
-        private UiMotion _glassPill;
+        private TextMeshProUGUI _sandText;
+        private UiMotion _sandPill;
         private bool _opened;
-        private TextMeshProUGUI _stageText;
-        private Button _prevStageBtn;
-        private Button _nextStageBtn;
         private SkillTreeTooltipView _tooltip;
 
         private readonly Dictionary<string, SkillTreeNodeView> _nodes = new Dictionary<string, SkillTreeNodeView>();
         private UpgradeData _hovered;
-        private int _previewStage = 1;
 
         public bool IsOpen => _rootGo != null && _rootGo.activeSelf;
 
-        public void BuildStandalone(
-            Transform canvasRoot,
-            GameDesignDatabase db,
-            GameState state,
-            UpgradeShopSystem shop,
-            VisualAssetCatalogSO catalog,
-            TMP_FontAsset font,
-            AudioManager audio,
-            Action<int> onDeployStage,
-            Action onReturnTitle,
-            Action onUpgraded)
+        public void Build(Transform canvasRoot, GameManager gm, TMP_FontAsset font, Action onClose)
         {
-            _db = db;
-            _state = state;
-            _shop = shop;
-            _catalog = catalog;
+            _db = gm.Database;
+            _state = gm.State;
+            _economy = gm.Economy;
+            _catalog = gm.VisualCatalog;
             _font = font;
-            _audio = audio;
-            _onDeployStage = onDeployStage;
-            _onReturnTitle = onReturnTitle;
-            _onUpgraded = onUpgraded;
+            _onClose = onClose;
 
             _rootRt = UiBuilderHelper.CreatePanel(
                 "SkillTreeOverlay",
@@ -85,7 +64,7 @@ namespace BeforeTheTide.UI
             _tooltip = new SkillTreeTooltipView(_rootRt, _font);
 
             BuildGraphNodes();
-            Open(_state != null ? _state.CurrentStage : 1);
+            _rootGo.SetActive(false);
         }
 
         private void BuildViewport(Transform rtRoot)
@@ -129,46 +108,15 @@ namespace BeforeTheTide.UI
 
         private void BuildHeader(Transform rtRoot)
         {
-            var pill = UiBuilderHelper.CreatePanel("GlassPill", rtRoot, new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -68), new Vector2(148, -16), UiTheme.Paper);
-            UiBuilderHelper.CreateIcon("glass", pill, 32f, new Vector2(0f, 0.5f), new Vector2(28f, 1f));
-            _glassText = UiBuilderHelper.CreateText("GlassTxt", pill, "0", _font, UiTheme.Heading, UiTheme.Ink, TextAlignmentOptions.MidlineLeft);
-            _glassText.rectTransform.offsetMin = new Vector2(52f, 2f);
-            _glassText.textWrappingMode = TextWrappingModes.NoWrap;
-            _glassPill = UiMotion.On(pill);
+            var pill = UiBuilderHelper.CreatePanel("SandPill", rtRoot, new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -68), new Vector2(196, -16), UiTheme.Paper);
+            UiBuilderHelper.CreateIcon("sand", pill, 32f, new Vector2(0f, 0.5f), new Vector2(28f, 1f));
+            _sandText = UiBuilderHelper.CreateText("SandTxt", pill, "0", _font, UiTheme.Heading, UiTheme.Ink, TextAlignmentOptions.MidlineLeft);
+            _sandText.rectTransform.offsetMin = new Vector2(52f, 2f);
+            _sandText.textWrappingMode = TextWrappingModes.NoWrap;
+            _sandPill = UiMotion.On(pill);
 
-            BuildStageSelector(rtRoot);
-
-            var titleBtn = UiBuilderHelper.CreateButton("TitleBtn", rtRoot, "타이틀", _font, UiTheme.Body, UiTheme.Paper, UiTheme.Ink, () => _onReturnTitle?.Invoke(), false);
-            UiBuilderHelper.SetRect(titleBtn.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-232, -42), new Vector2(96, 52));
-
-            var goBtn = UiBuilderHelper.CreateButton("DeployBtn", rtRoot, "해변으로!", _font, UiTheme.Heading, UiTheme.Primary, UiTheme.Ink, () => _onDeployStage?.Invoke(_previewStage), false);
+            var goBtn = UiBuilderHelper.CreateButton("CloseBtn", rtRoot, "해변으로!", _font, UiTheme.Heading, UiTheme.Primary, UiTheme.Ink, () => _onClose());
             UiBuilderHelper.SetRect(goBtn.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-96, -46), new Vector2(160, 60));
-        }
-
-        private void BuildStageSelector(Transform rtRoot)
-        {
-            var stageBox = UiBuilderHelper.CreatePanel(
-                "StageSelector", rtRoot,
-                new Vector2(0.5f, 1), new Vector2(0.5f, 1),
-                new Vector2(-132, -72), new Vector2(132, -16),
-                UiTheme.Paper);
-
-            _prevStageBtn = UiBuilderHelper.CreateButton("PrevStage", stageBox, "<", _font, UiTheme.Heading, UiTheme.PaperShade, UiTheme.Ink, () =>
-            {
-                _previewStage = Mathf.Max(1, _previewStage - 1);
-                RefreshStageSelector();
-            });
-            UiBuilderHelper.SetRect(_prevStageBtn.GetComponent<RectTransform>(), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(32, 1), new Vector2(44, 42));
-
-            _stageText = UiBuilderHelper.CreateText("StageLabel", stageBox, "스테이지 1", _font, UiTheme.Body, UiTheme.Ink);
-            UiBuilderHelper.SetRect(_stageText.rectTransform, new Vector2(0, 0), new Vector2(1, 1), Vector2.zero, new Vector2(-84, 0));
-
-            _nextStageBtn = UiBuilderHelper.CreateButton("NextStage", stageBox, ">", _font, UiTheme.Heading, UiTheme.PaperShade, UiTheme.Ink, () =>
-            {
-                _previewStage = Mathf.Min(_state.HighestUnlockedStage, _previewStage + 1);
-                RefreshStageSelector();
-            });
-            UiBuilderHelper.SetRect(_nextStageBtn.GetComponent<RectTransform>(), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-32, 1), new Vector2(44, 42));
         }
 
         private static RectTransform CreateFullLayer(string name, Transform parent)
@@ -214,34 +162,28 @@ namespace BeforeTheTide.UI
         private void HandleNodeClick(string upgradeId)
         {
             var node = _nodes[upgradeId];
-            if (_shop.TryBuy(upgradeId))
+            if (_economy.TryUpgrade(upgradeId))
             {
-                _audio?.PlayGlass();
                 RefreshTree();
                 node.PlayBought();
-                _glassPill.Punch(0.12f);
-                _onUpgraded?.Invoke();
+                _sandPill.Punch(0.12f);
                 return;
             }
-
             node.PlayRefused();
-            if (node.State == SkillNodeState.Completed) return;
-            if (_shop.GetNodeState(node.Data, out int cost, out _) == SkillNodeState.Locked && cost > 0) _glassPill.Shake();
-            _audio?.PlayError();
+            if (node.State == NodeState.TooExpensive) _sandPill.Shake();
         }
 
-        public void Open(int defaultStage = -1)
+        public void Open()
         {
-            if (_rootGo == null || _state == null) return;
-            _previewStage = defaultStage > 0
-                ? Mathf.Clamp(defaultStage, 1, _state.HighestUnlockedStage)
-                : Mathf.Clamp(_state.CurrentStage, 1, _state.HighestUnlockedStage);
             _hovered = null;
+            _opened = false;
             _rootGo.SetActive(true);
+            _rootRt.SetAsLastSibling();   // also opened from the result window
             _panZoom.ResetView(DefaultZoom);
-            _contentRt.anchoredPosition = new Vector2(0f, -40f);
             RefreshTree();
         }
+
+        public void Close() => _rootGo.SetActive(false);
 
         public void SetHoveredNode(UpgradeData data)
         {
@@ -260,40 +202,24 @@ namespace BeforeTheTide.UI
 
         public void RefreshTree()
         {
-            if (_state == null || _shop == null || _nodes.Count == 0) return;
             Sprite lockSprite = _catalog != null ? _catalog.GetIcon("lock") : null;
-
             foreach (var kv in _nodes)
             {
-                var node = kv.Value;
-                var u = node.Data;
-                int lv = _state.GetUpgradeLevel(u.Id);
-                var state = _shop.GetNodeState(u, out int cost, out _);
-                bool isTeaserPadlock = IsTeaserPadlock(u, state);
-
-                node.ApplyVisualState(state, lv, cost, isTeaserPadlock, lockSprite, _opened);
+                var u = kv.Value.Data;
+                var state = _economy.GetNodeState(u, out double cost);
+                kv.Value.ApplyVisualState(state, _state.GetUpgradeLevel(u.Id), cost, IsTeaserPadlock(u, state), lockSprite, _opened);
             }
-
             _opened = true;
-            _glassText.text = $"{NumberFormat.Format(_state.SeaGlass)}";
-            RefreshStageSelector();
+            _sandText.text = NumberFormat.Format(_state.Sand);
             RefreshTooltip();
         }
 
-        private bool IsTeaserPadlock(UpgradeData upgrade, SkillNodeState state)
+        /// <summary>One step past what can be bought shows as a padlock, so there is always something to aim for.</summary>
+        private bool IsTeaserPadlock(UpgradeData upgrade, NodeState state)
         {
-            if (state != SkillNodeState.Hidden || string.IsNullOrEmpty(upgrade.RequiresUpgradeId))
-                return false;
-
-            var parentData = _db.GetUpgrade(upgrade.RequiresUpgradeId);
-            return parentData != null && _shop.GetNodeState(parentData, out _, out _) != SkillNodeState.Hidden;
-        }
-
-        private void RefreshStageSelector()
-        {
-            _stageText.text = $"스테이지 {_previewStage}";
-            _prevStageBtn.interactable = _previewStage > 1;
-            _nextStageBtn.interactable = _previewStage < _state.HighestUnlockedStage;
+            if (state != NodeState.Hidden) return false;
+            var parent = _db.GetUpgrade(upgrade.RequiresUpgradeId);
+            return parent != null && _economy.GetNodeState(parent, out _) != NodeState.Hidden;
         }
 
         private void RefreshTooltip()
@@ -305,11 +231,7 @@ namespace BeforeTheTide.UI
                 return;
             }
 
-            var st = _shop.GetNodeState(_hovered, out int cost, out string reason);
-            UpgradeData parentData = !string.IsNullOrEmpty(_hovered.RequiresUpgradeId)
-                ? _db.GetUpgrade(_hovered.RequiresUpgradeId)
-                : null;
-            _tooltip.Show(_hovered, st, cost, reason, parentData, node.RectTransform);
+            _tooltip.Show(_hovered, node.State, _db.GetUpgrade(_hovered.RequiresUpgradeId), node.RectTransform);
         }
 
         private void Update()

@@ -16,11 +16,11 @@ namespace BeforeTheTide.UI
         private readonly TextMeshProUGUI _sub;
         private float _left;
 
-        public WaveBannerView(Transform root, TMP_FontAsset font)
+        public WaveBannerView(Transform root, TMP_FontAsset font, float centerX)
         {
             var go = new GameObject("WaveBanner", typeof(RectTransform));
             go.transform.SetParent(root, false);
-            UiBuilderHelper.SetRect((RectTransform)go.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -178f), new Vector2(900f, 110f));
+            UiBuilderHelper.SetRect((RectTransform)go.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(centerX, -232f), new Vector2(900f, 110f));
 
             _title = CreateLine(go.transform, "Title", font, UiTheme.Display, 18f, 72f);
 

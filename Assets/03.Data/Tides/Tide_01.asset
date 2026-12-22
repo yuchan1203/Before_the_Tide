@@ -13,16 +13,11 @@ MonoBehaviour:
   m_Name: Tide_01
   m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.TideDefSO
   Data:
-    TideNumber: 1
+    Tier: 0
     Title: "\uC544\uAE30 \uBAA8\uB798\uC0AC\uC7A5"
-    UnlockSummary: "\uB530\uB73B\uD55C \uC544\uCE68 \uD574\uBCC0"
     SkyColorHex: '#C9E8F6'
     SunColorHex: '#FFF5DE'
     AmbientColorHex: '#DCEAF0'
     SunPitch: 46
     SunYaw: -26
     SunIntensity: 1.85
-    WaveHeightOverride: 0
-    WaveVolumeOverride: 0
-    TargetSeaGlass: 20
-    IsNightFinale: 0

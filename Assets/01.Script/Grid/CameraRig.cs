@@ -16,6 +16,8 @@ namespace BeforeTheTide.Grid
         [SerializeField] private float _panSpeed = 12f;
         [SerializeField] private float _zoomStep = 0.85f;
 
+        private const float PanelShift = 0.30f;
+
         private Camera _cam;
         private BeachGrid _grid;
         private BalanceData _balance;
@@ -52,13 +54,12 @@ namespace BeforeTheTide.Grid
         public void SnapToBeachTier(int tier, bool smooth = true)
         {
             if (_grid == null || _balance == null) return;
-            int t = Mathf.Clamp(tier, 0, _balance.BeachTierOrthoSizes.Length - 1);
-            float baseOrtho = _balance.BeachTierOrthoSizes[t];
+            int t = Mathf.Clamp(tier, 0, _balance.CameraSizeByTier.Length - 1);
+            float baseOrtho = _balance.CameraSizeByTier[t];
             _maxOrthoForTier = baseOrtho * 1.45f;
             _targetOrthoSize = baseOrtho;
-            Vector3 center = _grid.GetActiveCenterWorld();
-            _targetPivot = center + new Vector3(0f, 0f, -0.6f);
             _targetYaw = _defaultYaw;
+            _targetPivot = FramedPivot(baseOrtho);
 
             if (!smooth)
             {
@@ -69,11 +70,19 @@ namespace BeforeTheTide.Grid
             }
         }
 
+        /// <summary>Between wall and castle, pushed left on screen because the hiring column covers the right side.</summary>
+        private Vector3 FramedPivot(float orthoSize)
+        {
+            Vector3 focus = _grid.OnSand(_grid.CenterX, Mathf.Lerp(_grid.WallZ, _grid.CastleZ, 0.45f));
+            Vector3 screenRight = Quaternion.Euler(0f, _defaultYaw, 0f) * Vector3.right;
+            return focus + Vector3.up * (orthoSize * 0.16f) + screenRight * (orthoSize * PanelShift);
+        }
+
         public void PlayExpansionZoomOut(int newTier)
         {
             if (_grid == null || _balance == null) return;
-            int t = Mathf.Clamp(newTier, 0, _balance.BeachTierOrthoSizes.Length - 1);
-            float baseOrtho = _balance.BeachTierOrthoSizes[t];
+            int t = Mathf.Clamp(newTier, 0, _balance.CameraSizeByTier.Length - 1);
+            float baseOrtho = _balance.CameraSizeByTier[t];
             _orthoSize = Mathf.Max(4.2f, baseOrtho * 0.72f);
             SnapToBeachTier(t, true);
         }
@@ -81,9 +90,9 @@ namespace BeforeTheTide.Grid
         public void FocusEndingOverview()
         {
             if (_balance == null || _grid == null) return;
-            _targetOrthoSize = _balance.EndingOrthoSize;
-            _maxOrthoForTier = _balance.EndingOrthoSize * 1.2f;
-            _targetPivot = _grid.GetActiveCenterWorld();
+            _targetOrthoSize = _balance.EndingCameraSize;
+            _maxOrthoForTier = _balance.EndingCameraSize * 1.2f;
+            _targetPivot = FramedPivot(_targetOrthoSize);
         }
 
         /// <summary>Only the strongest shake plays. A weaker one never inherits or prolongs it.</summary>
@@ -181,7 +190,7 @@ namespace BeforeTheTide.Grid
         private void ClampPivot()
         {
             float minX = _grid.ActiveMinX - 2f;
-            float maxX = _grid.ActiveMaxX + 3f;
+            float maxX = _grid.ActiveMaxX + 6f;
             float minZ = _grid.ActiveMinY - 1f;
             float maxZ = _grid.ActiveMaxY + 3f;
             _targetPivot.x = Mathf.Clamp(_targetPivot.x, minX, maxX);

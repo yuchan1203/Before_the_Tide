@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61efdfeededdc144a8ddad289decaa3a, type: 3}
+  m_Name: water_tools
+  m_EditorClassIdentifier: BeforeTheTide.Runtime::BeforeTheTide.Data.UpgradeDefSO
+  Data:
+    Id: water_tools
+    DisplayName: "\uD070 \uC591\uB3D9\uC774"
+    Description: "\uBB3C \uAE37\uB294 \uC77C\uAFBC \uBAA8\uB450 x1.5"
+    BaseCost: 200
+    CostGrowth: 10.5
+    MaxLevel: 12
+    MinStage: 1
+    RequiresUpgradeId: castle_seed
+    Effect: 6
+    EffectValue: 1.5
+    IconId: water
+    TreeX: 190
+    TreeY: 0
