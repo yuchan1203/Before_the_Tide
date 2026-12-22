@@ -18,7 +18,11 @@ unity command editor invoke_menu --path "BeforeTheTide/Rebuild All Assets & Scen
 
 에디터가 닫혀 있으면 `unity test . --mode EditMode --filter <이름>`으로 배치 실행한다. 결과 파일 `test-results.xml`은 `.gitignore`에 없으므로 커밋하지 않는다.
 
-테스트는 EditMode뿐이고 모두 `Tests/Editor/TideDefenseTests.cs`에 있다. `PlaytestBot`이 실제 규칙으로 10스테이지를 완주하는 밸런스 검사도 들어 있으므로 수치를 바꾸면 반드시 돌린다. 게임 안에서는 F1 패널의 「자동 플레이」가 같은 봇을 쓴다. 저장소에 Build Profile과 빌드 스크립트는 아직 없다. 웹 빌드 권장 설정은 `Docs/07_WebGL_Deploy_And_Schedule.md`에 있다.
+테스트는 EditMode뿐이고 모두 `Tests/Editor/TideDefenseTests.cs`에 있다. `PlaytestBot`이 실제 규칙으로 10스테이지를 완주하는 밸런스 검사도 들어 있으므로 수치를 바꾸면 반드시 돌린다. 게임 안에서는 F1 패널의 「자동 플레이」가 같은 봇을 쓴다. 웹 빌드는 메뉴 `BeforeTheTide/Build Web`(`Editor/WebBuilder.cs`)이 설정까지 맞춰 `Builds/Web`에 만든다(2~4분, 결과는 `Builds/web_result.txt`). `python Tools/serve_web.py`로 띄워 `http://localhost:8123`에서 확인한다.
+- 빌드는 `Assets/ThirdParty/Settings/`와 `GraphicsSettings.asset`을 자동으로 바꾼다. 커밋하지 말고 되돌린다.
+- 빌드는 코드에 이름이 없는 엔진 클래스를 잘라 낸다(High stripping). `CreatePrimitive`의 충돌체가 그 예다.
+- 앱 내장 브라우저는 빈 WebGL 캔버스도 약 30fps로 제한한다. 프레임 수는 일반 브라우저에서 잰다.
+- 페이지 모양은 `Assets/WebGLTemplates/Beach`, 웹 화질은 `Visuals/WebQuality.cs`에서 고친다.
 
 ## 에셋과 씬은 코드가 생성한다
 
