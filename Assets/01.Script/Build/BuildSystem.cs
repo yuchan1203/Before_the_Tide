@@ -105,6 +105,7 @@ namespace BeforeTheTide.Build
             if (def.Id == "trench")
             {
                 if (cell.IsStandingStructure) { reason = "구조물이 있어요"; return false; }
+                if (cell.DisplayWaterDepthCm >= _db.Balance.BuildBlockWaterDepthCm) { reason = "물에 잠겼어요"; return false; }
                 if (cell.StructureId == "trench" && cell.StructureLevel >= GetMaxLevel(def))
                 {
                     reason = "최대 깊이예요";
@@ -130,6 +131,13 @@ namespace BeforeTheTide.Build
                 cost.Shells = def.BaseShellCost;
                 cost.TargetLevel = 1;
                 return true;
+            }
+
+            float blockDepth = _db.Balance.BuildBlockWaterDepthCm;
+            if (cell.WaterDepthCm >= blockDepth || cell.DisplayWaterDepthCm >= blockDepth)
+            {
+                reason = "물에 잠긴 칸이에요";
+                return false;
             }
 
             // Stackable standing structures (tower, seawall)

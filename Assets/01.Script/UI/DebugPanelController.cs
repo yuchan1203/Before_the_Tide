@@ -46,8 +46,8 @@ namespace BeforeTheTide.UI
             AddBtn(dp, "전체 해금", 8, -180, 120, () => { _gm.DebugUnlockAllForTest(); _onRefreshAll?.Invoke(); });
             AddBtn(dp, "스킬 트리", 134, -180, 118, () => _gm.OpenSkillTree());
 
-            AddBtn(dp, "스테이지 +1", 8, -216, 120, () => { _gm.State.HighestUnlockedStage = Mathf.Max(_gm.State.HighestUnlockedStage, Mathf.Min(50, _gm.State.CurrentStage + 1)); _gm.SelectStageAndStart(_gm.State.CurrentStage + 1); });
-            AddBtn(dp, "스테이지 +10", 134, -216, 118, () => { int ns = Mathf.Min(50, _gm.State.CurrentStage + 10); _gm.State.HighestUnlockedStage = Mathf.Max(_gm.State.HighestUnlockedStage, ns); _gm.SelectStageAndStart(ns); });
+            AddBtn(dp, "스테이지 +1", 8, -216, 120, () => { int maxS = _gm.Database.MaxStage; int ns = Mathf.Min(maxS, _gm.State.CurrentStage + 1); _gm.State.HighestUnlockedStage = Mathf.Max(_gm.State.HighestUnlockedStage, ns); _gm.SelectStageAndStart(ns); });
+            AddBtn(dp, "스테이지 +3", 134, -216, 118, () => { int maxS = _gm.Database.MaxStage; int ns = Mathf.Min(maxS, _gm.State.CurrentStage + 3); _gm.State.HighestUnlockedStage = Mathf.Max(_gm.State.HighestUnlockedStage, ns); _gm.SelectStageAndStart(ns); });
 
             _panel.SetActive(false);
         }

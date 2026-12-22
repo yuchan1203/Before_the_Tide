@@ -18,8 +18,11 @@ namespace BeforeTheTide.Core
         private readonly Action _emitToolChanged;
         private readonly Action<int> _onCoreCastleCollapsed;
         private readonly Action _onFinalFlattenComplete;
-        private readonly Action<float> _triggerHitstop;
+        private readonly Action<float, float> _triggerTimeEffect;
         private readonly Action _triggerSave;
+
+        private static readonly int[] DirX = { 1, -1, 0, 0 };
+        private static readonly int[] DirY = { 0, 0, 1, -1 };
 
         public int StructuresCollapsedThisWave { get; private set; }
 
@@ -30,7 +33,7 @@ namespace BeforeTheTide.Core
             Action emitToolChanged,
             Action<int> onCoreCastleCollapsed,
             Action onFinalFlattenComplete,
-            Action<float> triggerHitstop,
+            Action<float, float> triggerTimeEffect,
             Action triggerSave)
         {
             _gm = gm;
@@ -39,7 +42,7 @@ namespace BeforeTheTide.Core
             _emitToolChanged = emitToolChanged;
             _onCoreCastleCollapsed = onCoreCastleCollapsed;
             _onFinalFlattenComplete = onFinalFlattenComplete;
-            _triggerHitstop = triggerHitstop;
+            _triggerTimeEffect = triggerTimeEffect;
             _triggerSave = triggerSave;
         }
 
@@ -233,7 +236,10 @@ namespace BeforeTheTide.Core
             _gm.AudioManager?.PlayWaveCrash(big);
             _gm.CameraRig.TriggerShake(big ? 0.24f : 0.10f, big ? 0.55f : 0.30f);
             if (big && !_gm.Run.IsPaused && !_gm.Run.IsSettling && !_gm.Run.IsInShop)
-                _triggerHitstop?.Invoke(0.048f);
+            {
+                var bal = _gm.Database.Balance;
+                _triggerTimeEffect?.Invoke(bal.SlowMoSec, bal.SlowMoScale);
+            }
 
             var solver = _gm.WaveDirector.Solver;
             int step = Mathf.Max(1, solver.FloodedCount / 18);
@@ -259,13 +265,10 @@ namespace BeforeTheTide.Core
             if (run.CoreCollapsedThisRun) return;
             run.WavesClearedThisRun = Mathf.Min(_gm.TideClock.TotalWaves, run.WavesClearedThisRun + 1);
 
-            if (!isFinal)
-            {
-                _gm.AppealSystem.DefenseStreak = StructuresCollapsedThisWave == 0
-                    ? Mathf.Min(10, _gm.AppealSystem.DefenseStreak + 1)
-                    : 0;
-                _gm.AppealSystem.MarkDirty();
-            }
+            _gm.AppealSystem.DefenseStreak = StructuresCollapsedThisWave == 0
+                ? Mathf.Min(10, _gm.AppealSystem.DefenseStreak + 1)
+                : 0;
+            _gm.AppealSystem.MarkDirty();
 
             var wd = _gm.WaveDirector;
             int h = Mathf.RoundToInt(spec.HeightCm);
@@ -290,6 +293,16 @@ namespace BeforeTheTide.Core
                 msg = $"파도 {h}cm 침식 | {collapsed}개 붕괴 (수리 필요)";
             }
 
+            if (!isFinal)
+            {
+                double stageMult = 1.0 + 0.15 * Mathf.Max(0, _gm.State.CurrentStage - 1);
+                double sandBonus = Math.Round(_gm.Database.Balance.WaveClearSandBonus * stageMult);
+                double waterBonus = Math.Round(_gm.Database.Balance.WaveClearWaterBonus * stageMult);
+                if (sandBonus > 0) _gm.Wallet.AddSand(sandBonus, false);
+                if (waterBonus > 0 && _gm.State.IsWaterUnlocked) _gm.Wallet.AddWater(waterBonus, false);
+                msg = $"{msg} | 보급 +{sandBonus:0}모래 +{waterBonus:0}물";
+            }
+
             if (_gm.State.AreShellsUnlocked)
             {
                 float bonusMult = spec.IsEarlyCalled ? (1f + _gm.Database.Balance.EarlyWaveShellBonus) : 1f;
@@ -301,6 +314,84 @@ namespace BeforeTheTide.Core
                 }
             }
             _emitTip?.Invoke(msg);
+
+            EvaluateClimaxDefenseFeedback(wd.Solver);
+        }
+
+        private void EvaluateClimaxDefenseFeedback(FloodSolver solver)
+        {
+            if (solver == null || solver.FloodedCount <= 0) return;
+
+            var bal = _gm.Database.Balance;
+            int coreIdx = _gm.Grid.Index(bal.CoreCastleX, bal.CoreCastleY);
+            ref Cell coreCell = ref _gm.Grid.Cells[coreIdx];
+
+            int nearIdx = FindNearMissCell(_gm.Grid, solver, bal.NearMissCm);
+            bool coreCritical = coreCell.IsStandingStructure && coreCell.MaxHp > 0f && coreCell.Hp <= coreCell.MaxHp * 0.25f;
+            bool isNearMiss = nearIdx >= 0 || coreCritical;
+            bool isPerfect = StructuresCollapsedThisWave == 0;
+
+            if (isNearMiss)
+            {
+                int bonusShells = bal.NearMissShellPerStage * Mathf.Max(1, _gm.State.CurrentStage);
+                _gm.Wallet.AddShells(bonusShells, true);
+                int showIdx = nearIdx >= 0 ? nearIdx : coreIdx;
+                string label = isPerfect
+                    ? $"아슬아슬 완벽 방어! +{bonusShells} 조개"
+                    : $"아슬아슬! +{bonusShells} 조개";
+                _emitFloatingText?.Invoke(showIdx, label, new Color(1f, 0.88f, 0.25f));
+                _gm.VfxManager?.PlaySparkle(_gm.Grid.CellToWorldTop(showIdx % _gm.Grid.Width, showIdx / _gm.Grid.Width), 16);
+                _gm.AudioManager?.PlayConfirm();
+                if (_gm.State.IsFeverUnlocked) _gm.Fever.AddCharge(15f);
+            }
+            else if (isPerfect)
+            {
+                _emitFloatingText?.Invoke(coreIdx, $"완벽 방어! x{_gm.AppealSystem.DefenseStreak}", new Color(0.45f, 0.95f, 0.55f));
+                if (_gm.State.IsFeverUnlocked) _gm.Fever.AddCharge(8f);
+            }
+        }
+
+        public static int FindNearMissCell(BeachGrid grid, FloodSolver solver, float nearMissCm)
+        {
+            if (grid == null || solver == null || solver.FloodedCount <= 0 || nearMissCm < 0f)
+                return -1;
+
+            int bestIdx = -1;
+            float bestMargin = float.MaxValue;
+            float level = solver.FinalLevelCm;
+
+            for (int i = 0; i < grid.CellCount; i++)
+            {
+                ref Cell c = ref grid.Cells[i];
+                if (!c.IsStandingStructure) continue;
+
+                float margin = c.EffectiveHeightCm - level;
+                if (margin < 0f || margin > nearMissCm) continue;
+
+                bool touches = solver.IsFlooded[i];
+                if (!touches)
+                {
+                    for (int d = 0; d < 4; d++)
+                    {
+                        int nx = c.X + DirX[d];
+                        int ny = c.Y + DirY[d];
+                        if (!grid.InBounds(nx, ny)) continue;
+                        if (solver.IsFlooded[grid.Index(nx, ny)])
+                        {
+                            touches = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (touches && margin < bestMargin)
+                {
+                    bestMargin = margin;
+                    bestIdx = i;
+                }
+            }
+
+            return bestIdx;
         }
     }
 }

@@ -48,22 +48,31 @@ namespace BeforeTheTide.UI
                 _settlementTitleText.text = $"스테이지 {s.StageNumber} 방어 성공!";
                 _settlementTitleText.color = UiBuilderHelper.GoodGreen;
                 string expand = s.MapExpanded ? $"\n<color=#E8483B>[맵 확장!] {_gm.Database.GetBeachTierName(s.NewBeachTier)} 해금!</color>" : "";
+                int sec = Mathf.RoundToInt(s.SurvivedSec);
                 _settlementLinesText.text =
-                    $"막아낸 파도: {s.WavesCleared} / {s.TotalWaves}\n" +
-                    $"생존 구조물: {s.SurvivingCount} / {s.TotalBuiltCount}{expand}";
-                _settlementNextLabel.text = s.StageNumber < _gm.State.HighestUnlockedStage ? "다음 스테이지" : "다시 도전";
+                    $"버틴 시간: {sec}초 | 막아낸 파도: {s.WavesCleared} / {s.TotalWaves}\n" +
+                    $"생존 구조물: {s.SurvivingCount}개 | 승리 보너스 x1.5{expand}";
+                _settlementNextLabel.text = s.IsGreatTideEnding ? "다시 보기" : "다음 스테이지";
             }
             else
             {
                 _settlementTitleText.text = "본성이 무너졌어요!";
                 _settlementTitleText.color = UiBuilderHelper.BucketRed;
+                int sec = Mathf.RoundToInt(s.SurvivedSec);
                 _settlementLinesText.text =
-                    $"스테이지 {s.StageNumber} | 버틴 파도: {s.WavesCleared} / {s.TotalWaves}\n" +
-                    $"스킬 트리에서 강해지고 다시 도전해요!";
-                _settlementNextLabel.text = "다시 도전";
+                    $"스테이지 {s.StageNumber} | 버틴 시간: {sec}초 ({s.WavesCleared}/{s.TotalWaves} 파도)\n" +
+                    $"유리조개로 강화하고 스테이지 {s.StageNumber}에 다시 도전해요!";
+                _settlementNextLabel.text = $"S{s.StageNumber} 다시 도전";
             }
-            _settlementGlassText.text = $"바다유리 +{s.SeaGlassEarned} 획득!";
+            _settlementGlassText.text = $"유리조개 +{s.SeaGlassEarned} 획득!";
             _gm.AudioManager?.PlayGlass();
+        }
+
+        private static string FormatGrowthDelta(int start, int end)
+        {
+            int d = end - start;
+            string sign = d > 0 ? $" (+{d})" : (d < 0 ? $" ({d})" : "");
+            return $"{start} -> {end}{sign}";
         }
 
         public void OpenEnding()
@@ -83,7 +92,7 @@ namespace BeforeTheTide.UI
         private void BuildSettlementModal(Transform root)
         {
             _settlementModal = UiBuilderHelper.CreatePanel("SettlementModal", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, UiBuilderHelper.OverlayDim, false).gameObject;
-            var card = UiBuilderHelper.CreatePanel("Card", _settlementModal.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-280, -195), new Vector2(280, 195), UiBuilderHelper.CreamSolid, true);
+            var card = UiBuilderHelper.CreatePanel("Card", _settlementModal.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-300, -215), new Vector2(300, 215), UiBuilderHelper.CreamSolid, true);
 
             _settlementTitleText = UiBuilderHelper.CreateText("Title", card, "정산", _font, 32f, UiBuilderHelper.NavyInk);
             UiBuilderHelper.SetRect(_settlementTitleText.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -34), new Vector2(0, 48));
@@ -94,10 +103,10 @@ namespace BeforeTheTide.UI
             _settlementGlassText = UiBuilderHelper.CreateText("GlassGain", card, "", _font, 28f, UiBuilderHelper.DeepOcean);
             UiBuilderHelper.SetRect(_settlementGlassText.rectTransform, new Vector2(0, 0.19f), new Vector2(1, 0.33f), Vector2.zero, Vector2.zero);
 
-            var treeBtn = UiBuilderHelper.CreateButton("OpenTreeBtn", card, "스킬 트리 열기", _font, 21f, UiBuilderHelper.ShovelYellow, UiBuilderHelper.NavyInk, () =>
+            var treeBtn = UiBuilderHelper.CreateButton("OpenTreeBtn", card, "스킬 트리로", _font, 21f, UiBuilderHelper.ShovelYellow, UiBuilderHelper.NavyInk, () =>
             {
                 _settlementModal.SetActive(false);
-                _gm.OpenSkillTree();
+                _gm.ReturnToSkillTree();
             });
             UiBuilderHelper.SetRect(treeBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-115, 42), new Vector2(210, 52));
 
@@ -120,7 +129,7 @@ namespace BeforeTheTide.UI
             var title = UiBuilderHelper.CreateText("EndTitle", card, "최후의 대조수 방어 성공!", _font, 36f, UiBuilderHelper.BucketRed);
             UiBuilderHelper.SetRect(title.rectTransform, new Vector2(0, 0.65f), new Vector2(1, 0.96f), Vector2.zero, Vector2.zero);
 
-            var body = UiBuilderHelper.CreateText("EndBody", card, "50스테이지 대조수를 버텨냈어요!\n작은 모래 더미가 등대와 성문이 있는\n빛나는 해변 왕국이 되었어요.", _font, 21f, UiBuilderHelper.NavyInk);
+            var body = UiBuilderHelper.CreateText("EndBody", card, "10스테이지 대조수를 버텨냈어요!\n작은 모래 더미가 등대와 성문이 있는\n빛나는 해변 왕국이 되었어요.", _font, 21f, UiBuilderHelper.NavyInk);
             UiBuilderHelper.SetRect(body.rectTransform, new Vector2(0, 0.25f), new Vector2(1, 0.66f), Vector2.zero, new Vector2(-40, 0));
 
             var contBtn = UiBuilderHelper.CreateButton("ContinueBtn", card, "스킬 트리로", _font, 21f, UiBuilderHelper.DeepOcean, Color.white, () =>

@@ -177,10 +177,20 @@ namespace BeforeTheTide.Data
         public float BaseRunDurationSec = 180f;
         public float LongEbbBonusSecPerLv = 2.5f;
         public float GreatTideDurationSec = 600f;
-        public double BaseStartSand = 20.0;
-        public double BaseStartWater = 6.0;
+        public double BaseStartSand = 25.0;
+        public double BaseStartWater = 8.0;
+        public int MaxStage = 10;
+        public float BasePassiveSandPerSec = 2.0f;
+        public float BasePassiveWaterPerSec = 0.6f;
+        public double WaveClearSandBonus = 15.0;
+        public double WaveClearWaterBonus = 4.0;
+        public float BaseSeaGlassPerSec = 0.30f;
+        public float SeaGlassStageGrowth = 1.35f;
+        public float VictorySeaGlassMult = 1.5f;
         public int DigsPerTrenchLevel = 4;
         public float SmartRepairThreshold = 0.98f;
+        public float EbbHealRatio = 0.30f;
+        public int CheckpointInterval = 5;
 
         // Starter kit: upgrades granted at level >= 1 on every new/loaded save.
         // Parents must be included so the skill tree never shows an owned node under an unowned parent.
@@ -188,7 +198,7 @@ namespace BeforeTheTide.Data
         {
             "core_seed", "unlock_water_wall",
             "strong_hands", "unlock_hold_dig", "unlock_drag_build",
-            "core_shield", "unlock_trench"
+            "core_shield", "unlock_trench", "unlock_sandbag"
         };
         public float CoreCastleBaseHp = 32f;
         public float FeverChargeMax = 100f;
@@ -197,9 +207,17 @@ namespace BeforeTheTide.Data
         public float EarlyWaveShellBonus = 0.5f;
         public float BaseDriftBottleChance = 0.25f;
 
-        public float WaveIntervalSec = 14f;
-        public float WavePreviewSec = 1.8f;
-        public float WaveSurgeSec = 1.4f;
+        public float WaveIntervalSec = 12f;
+        public float WavePreviewSec = 3.0f;
+        public float WaveSurgeSec = 4.5f;
+        public float LiveResolveIntervalSec = 0.2f;
+        public float LiveSurgeStartRatio = 0.35f;
+        public float LiveDamageScale = 1.35f;
+        public float BuildBlockWaterDepthCm = 1.0f;
+        public float SlowMoScale = 0.35f;
+        public float SlowMoSec = 0.7f;
+        public float NearMissCm = 3.0f;
+        public int NearMissShellPerStage = 5;
         public float WaveDrainAnimSec = 8f;
         public float WetSandDrySec = 18f;
 
@@ -231,7 +249,7 @@ namespace BeforeTheTide.Data
         public float RuinsRebuildCostRatio = 0.5f;
 
         public double RepairSandCost = 2.0;
-        public float RepairHpGain = 10f;
+        public float RepairHpGain = 14f;
         public float RepairHpThreshold = 0.5f;
 
         public float OvertopDamageMult = 3f;

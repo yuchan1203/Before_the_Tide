@@ -37,6 +37,12 @@ namespace BeforeTheTide.Economy
             OnChanged?.Invoke();
         }
 
+        public void ResetStageShellCounter()
+        {
+            TotalShellsEarnedInRun = 0.0;
+            NotifyChanged();
+        }
+
         public void AddSand(double amount, bool notifyPopup = false)
         {
             if (amount <= 0.0) return;

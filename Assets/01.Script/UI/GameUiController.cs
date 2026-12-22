@@ -13,7 +13,6 @@ namespace BeforeTheTide.UI
         private GameManager _gm;
         private TMP_FontAsset _font;
         private Canvas _canvas;
-        private SkillTreeController _skillTree;
         private FloatingTextPool _floatingTexts;
         private RightDrawerController _rightDrawer;
         private GameModalsController _modals;
@@ -38,10 +37,7 @@ namespace BeforeTheTide.UI
         private TextMeshProUGUI _feverText;
         private Button _callWaveBtn;
 
-        // Top-right floating utility buttons
-        private Button _treeBtn;
-        private Image _treeBtnImg;
-        private RectTransform _treeBtnRt;
+        // Top-right floating utility buttons (no mid-run skill tree access)
 
         // Transient toast banner
         private GameObject _tipBox;
@@ -75,7 +71,6 @@ namespace BeforeTheTide.UI
             _gm.OnTipRequested += ShowTip;
             _gm.OnShowSettlement += OpenSettlement;
             _gm.OnShowEnding += OpenEnding;
-            _gm.OnOpenSkillTree += OpenSkillTreeUi;
             _gm.OnNewRunStarted += OnNewRunStarted;
             _gm.OnToolChanged += HandleToolOrUnlockChanged;
             _gm.Wallet.OnChanged += RefreshResources;
@@ -92,7 +87,6 @@ namespace BeforeTheTide.UI
             _gm.OnTipRequested -= ShowTip;
             _gm.OnShowSettlement -= OpenSettlement;
             _gm.OnShowEnding -= OpenEnding;
-            _gm.OnOpenSkillTree -= OpenSkillTreeUi;
             _gm.OnNewRunStarted -= OnNewRunStarted;
             _gm.OnToolChanged -= HandleToolOrUnlockChanged;
             if (_gm.Wallet != null) _gm.Wallet.OnChanged -= RefreshResources;
@@ -119,7 +113,6 @@ namespace BeforeTheTide.UI
         private void OnNewRunStarted()
         {
             _modals?.CloseRunModals();
-            _skillTree?.Close(false);
             _rightDrawer?.Collapse();
             RefreshVisibilityByUnlocks();
             RebuildDockButtons();
@@ -150,9 +143,6 @@ namespace BeforeTheTide.UI
 
             _debugPanel = gameObject.AddComponent<DebugPanelController>();
             _debugPanel.Build(root, _gm, _font, HandleToolOrUnlockChanged, RefreshAll);
-
-            _skillTree = gameObject.AddComponent<SkillTreeController>();
-            _skillTree.Build(root, _gm, _font);
         }
 
         private void BuildFloatingResourcePills(Transform root)
@@ -173,19 +163,40 @@ namespace BeforeTheTide.UI
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = false;
 
-            _sandPill = CreatePill(row.transform, "SandPill", 108, UiBuilderHelper.Hex("#D9B26F"), out _sandText);
-            _waterPill = CreatePill(row.transform, "WaterPill", 96, UiBuilderHelper.WaterTeal, out _waterText);
-            _shellPill = CreatePill(row.transform, "ShellPill", 106, UiBuilderHelper.ShovelYellow, out _shellText);
-            _glassPill = CreatePill(row.transform, "GlassPill", 106, UiBuilderHelper.Hex("#7ACCE8"), out _glassText);
+            _sandPill = CreatePill(row.transform, "SandPill", 122, "sand", UiBuilderHelper.Hex("#D9B26F"), out _sandText);
+            _waterPill = CreatePill(row.transform, "WaterPill", 110, "water", UiBuilderHelper.WaterTeal, out _waterText);
+            _shellPill = CreatePill(row.transform, "ShellPill", 112, "shell", UiBuilderHelper.ShovelYellow, out _shellText);
+            _glassPill = CreatePill(row.transform, "GlassPill", 116, "glass", UiBuilderHelper.Hex("#7ACCE8"), out _glassText);
         }
 
-        private GameObject CreatePill(Transform parent, string name, float width, Color dotColor, out TextMeshProUGUI txt)
+        private GameObject CreatePill(Transform parent, string name, float width, string iconId, Color fallbackColor, out TextMeshProUGUI txt)
         {
-            var box = UiBuilderHelper.CreatePanel(name, parent, new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(width, 40), new Color(1f, 0.96f, 0.86f, 0.92f), true);
-            box.sizeDelta = new Vector2(width, 40);
-            UiBuilderHelper.CreatePanel("Dot", box, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(8, -8), new Vector2(16, 8), dotColor, false);
+            var box = UiBuilderHelper.CreatePanel(name, parent, new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(width, 42), new Color(1f, 0.96f, 0.86f, 0.94f), true);
+            box.sizeDelta = new Vector2(width, 42);
+
+            Sprite iconSprite = _gm != null && _gm.VisualCatalog != null ? _gm.VisualCatalog.GetIcon(iconId) : null;
+            if (iconSprite != null)
+            {
+                var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+                iconGo.transform.SetParent(box, false);
+                var irt = iconGo.GetComponent<RectTransform>();
+                irt.anchorMin = new Vector2(0, 0.5f);
+                irt.anchorMax = new Vector2(0, 0.5f);
+                irt.pivot = new Vector2(0, 0.5f);
+                irt.anchoredPosition = new Vector2(8f, 0f);
+                irt.sizeDelta = new Vector2(26f, 26f);
+                var iImg = iconGo.GetComponent<Image>();
+                iImg.sprite = iconSprite;
+                iImg.preserveAspect = true;
+                iImg.raycastTarget = false;
+            }
+            else
+            {
+                UiBuilderHelper.CreatePanel("Dot", box, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(8, -8), new Vector2(16, 8), fallbackColor, false);
+            }
+
             txt = UiBuilderHelper.CreateText("Val", box, "0", _font, 16f, UiBuilderHelper.NavyInk, TextAlignmentOptions.MidlineLeft);
-            UiBuilderHelper.SetRect(txt.rectTransform, Vector2.zero, Vector2.one, new Vector2(10, 0), new Vector2(-22, 0));
+            UiBuilderHelper.SetRect(txt.rectTransform, Vector2.zero, Vector2.one, new Vector2(18, 0), new Vector2(-38, 0));
             return box.gameObject;
         }
 
@@ -240,19 +251,53 @@ namespace BeforeTheTide.UI
 
         private void BuildTopRightButtons(Transform root)
         {
-            _treeBtn = UiBuilderHelper.CreateButton("TreeBtn", root, "트리", _font, 16f, UiBuilderHelper.ShovelYellow, UiBuilderHelper.NavyInk, () => _gm.OpenSkillTree());
-            _treeBtnRt = _treeBtn.GetComponent<RectTransform>();
-            _treeBtnImg = _treeBtn.GetComponent<Image>();
-            UiBuilderHelper.SetRect(_treeBtnRt, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-204, -32), new Vector2(74, 40));
+            var pauseBtn = CreateIconUtilButton("PauseBtn", root, "pause", "", UiBuilderHelper.SandPanel, UiBuilderHelper.NavyInk, () => _gm.SetPaused(!_gm.Run.IsPaused));
+            UiBuilderHelper.SetRect(pauseBtn.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-136, -32), new Vector2(44, 40));
 
-            var pauseBtn = UiBuilderHelper.CreateButton("PauseBtn", root, "정지", _font, 15f, UiBuilderHelper.SandPanel, UiBuilderHelper.NavyInk, () => _gm.SetPaused(!_gm.Run.IsPaused));
-            UiBuilderHelper.SetRect(pauseBtn.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-132, -32), new Vector2(56, 40));
-
-            var setBtn = UiBuilderHelper.CreateButton("SettingsBtn", root, "설정", _font, 15f, UiBuilderHelper.SandPanel, UiBuilderHelper.NavyInk, () => _modals?.ToggleSettings());
-            UiBuilderHelper.SetRect(setBtn.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-71, -32), new Vector2(54, 40));
+            var setBtn = CreateIconUtilButton("SettingsBtn", root, "settings", "", UiBuilderHelper.SandPanel, UiBuilderHelper.NavyInk, () => _modals?.ToggleSettings());
+            UiBuilderHelper.SetRect(setBtn.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-84, -32), new Vector2(44, 40));
 
             var dbgBtn = UiBuilderHelper.CreateButton("DebugBtn", root, "F1", _font, 13f, UiBuilderHelper.BucketRed, Color.white, () => _debugPanel?.Toggle());
-            UiBuilderHelper.SetRect(dbgBtn.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-22, -32), new Vector2(36, 36));
+            UiBuilderHelper.SetRect(dbgBtn.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-34, -32), new Vector2(40, 38));
+        }
+
+        private Button CreateIconUtilButton(string name, Transform parent, string iconId, string label, Color bgCol, Color txtCol, UnityEngine.Events.UnityAction onClick)
+        {
+            Sprite sp = _gm != null && _gm.VisualCatalog != null ? _gm.VisualCatalog.GetIcon(iconId) : null;
+            var btn = UiBuilderHelper.CreateButton(name, parent, sp != null && string.IsNullOrEmpty(label) ? "" : label, _font, 15f, bgCol, txtCol, onClick);
+            if (sp != null)
+            {
+                var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+                iconGo.transform.SetParent(btn.transform, false);
+                var irt = iconGo.GetComponent<RectTransform>();
+                if (string.IsNullOrEmpty(label))
+                {
+                    irt.anchorMin = new Vector2(0.5f, 0.5f);
+                    irt.anchorMax = new Vector2(0.5f, 0.5f);
+                    irt.anchoredPosition = new Vector2(0f, 1f);
+                    irt.sizeDelta = new Vector2(24f, 24f);
+                }
+                else
+                {
+                    irt.anchorMin = new Vector2(0f, 0.5f);
+                    irt.anchorMax = new Vector2(0f, 0.5f);
+                    irt.pivot = new Vector2(0f, 0.5f);
+                    irt.anchoredPosition = new Vector2(8f, 1f);
+                    irt.sizeDelta = new Vector2(22f, 22f);
+                    var lbl = btn.GetComponentInChildren<TextMeshProUGUI>();
+                    if (lbl != null)
+                    {
+                        lbl.alignment = TextAlignmentOptions.MidlineLeft;
+                        lbl.rectTransform.offsetMin = new Vector2(34f, 4f);
+                        lbl.rectTransform.offsetMax = new Vector2(-6f, -2f);
+                    }
+                }
+                var img = iconGo.GetComponent<Image>();
+                img.sprite = sp;
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+            }
+            return btn;
         }
 
         private void BuildTransientToast(Transform root)
@@ -337,20 +382,53 @@ namespace BeforeTheTide.UI
             {
                 string id = order[i];
                 string hk = i < 9 ? (i + 1).ToString() : (i == 9 ? "0" : "");
-                string prefix = string.IsNullOrEmpty(hk) ? "" : $"[{hk}] ";
-                string label = FormatToolLabel(id, prefix);
+                string label = FormatToolLabel(id, "");
 
                 string capturedId = id;
-                float btnW = order.Count >= 13 ? 72f : (order.Count > 8 ? 76f : 84f);
-                float fSize = order.Count >= 13 ? 10.5f : 12f;
+                float btnW = order.Count >= 13 ? 72f : (order.Count > 8 ? 78f : 86f);
+                float btnH = 74f;
+                float fSize = order.Count >= 13 ? 10.5f : 11.5f;
                 var btn = UiBuilderHelper.CreateButton($"Dock_{id}", _dockRoot, label, _font, fSize, UiBuilderHelper.SandPanel, UiBuilderHelper.NavyInk, () => _gm.SelectTool(capturedId));
-                btn.GetComponent<RectTransform>().sizeDelta = new Vector2(btnW, 52f);
+                btn.GetComponent<RectTransform>().sizeDelta = new Vector2(btnW, btnH);
+
+                Sprite iconSprite = _gm.VisualCatalog != null ? _gm.VisualCatalog.GetIcon(id) : null;
                 var lbl = btn.GetComponentInChildren<TextMeshProUGUI>();
-                if (lbl != null)
+                if (iconSprite != null)
+                {
+                    var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+                    iconGo.transform.SetParent(btn.transform, false);
+                    var irt = iconGo.GetComponent<RectTransform>();
+                    irt.anchorMin = new Vector2(0.5f, 1f);
+                    irt.anchorMax = new Vector2(0.5f, 1f);
+                    irt.pivot = new Vector2(0.5f, 1f);
+                    irt.anchoredPosition = new Vector2(0f, -6f);
+                    irt.sizeDelta = new Vector2(32f, 32f);
+                    var iImg = iconGo.GetComponent<Image>();
+                    iImg.sprite = iconSprite;
+                    iImg.preserveAspect = true;
+                    iImg.raycastTarget = false;
+
+                    if (lbl != null)
+                    {
+                        lbl.alignment = TextAlignmentOptions.Bottom;
+                        lbl.lineSpacing = -6f;
+                        lbl.rectTransform.offsetMin = new Vector2(3f, 6f);
+                        lbl.rectTransform.offsetMax = new Vector2(-3f, -38f);
+                    }
+                }
+                else if (lbl != null)
                 {
                     lbl.rectTransform.offsetMin = new Vector2(3f, 5f);
                     lbl.rectTransform.offsetMax = new Vector2(-3f, -2f);
                 }
+
+                if (!string.IsNullOrEmpty(hk))
+                {
+                    var hkTxt = UiBuilderHelper.CreateText("Hotkey", btn.transform, hk, _font, 11f, UiBuilderHelper.MutedInk, TextAlignmentOptions.TopLeft, false);
+                    hkTxt.rectTransform.offsetMin = new Vector2(6f, 0f);
+                    hkTxt.rectTransform.offsetMax = new Vector2(0f, -4f);
+                }
+
                 _toolButtons[id] = btn;
                 _toolButtonBgs[id] = btn.GetComponent<Image>();
                 _toolButtonTexts[id] = lbl;
@@ -404,7 +482,6 @@ namespace BeforeTheTide.UI
             _glassPill?.SetActive(st.HasCompletedFirstRun || st.SeaGlass > 0);
             _feverBarGo?.SetActive(st.IsFeverUnlocked);
             _callWaveBtn?.gameObject.SetActive(st.IsCallWaveUnlocked);
-            _treeBtn?.gameObject.SetActive(st.HasCompletedFirstRun || st.SeaGlass > 0);
 
             bool hasRapid = st.IsRapidTampUnlocked;
             bool hasBreak = st.IsWaveBreakerUnlocked;
@@ -418,12 +495,6 @@ namespace BeforeTheTide.UI
         private void OpenSettlement(SettlementSummary s) => _modals?.OpenSettlement(s);
         private void OpenEnding() => _modals?.OpenEnding();
 
-        private void OpenSkillTreeUi()
-        {
-            _modals?.CloseRunModals();
-            _skillTree?.Open(_gm.State.CurrentStage);
-        }
-
         private void RefreshAll()
         {
             RefreshResources();
@@ -435,10 +506,10 @@ namespace BeforeTheTide.UI
         private void RefreshResources()
         {
             if (_gm == null || _gm.Wallet == null || _gm.State == null) return;
-            _sandText.text = $"모래 {NumberFormat.Format(_gm.Wallet.Sand)}";
-            _waterText.text = $"물 {NumberFormat.Format(_gm.Wallet.Water)}";
-            _shellText.text = $"조개 {NumberFormat.Format(_gm.Wallet.Shells)}";
-            _glassText.text = $"유리 {NumberFormat.Format(_gm.State.SeaGlass)}";
+            _sandText.text = $"{NumberFormat.Format(_gm.Wallet.Sand)}";
+            _waterText.text = $"{NumberFormat.Format(_gm.Wallet.Water)}";
+            _shellText.text = $"{NumberFormat.Format(_gm.Wallet.Shells)}";
+            _glassText.text = $"{NumberFormat.Format(_gm.State.SeaGlass)}";
         }
 
         private void RefreshHelpers() => _rightDrawer?.RefreshHelpers();
@@ -460,7 +531,6 @@ namespace BeforeTheTide.UI
             _debugPanel?.CheckToggleHotkey();
             UpdateWaveTimeline();
             UpdateFeverBar();
-            UpdateTreeButtonPulse();
             UpdateActiveSkillCooldowns();
 
             float dt = Time.unscaledDeltaTime;
@@ -472,7 +542,7 @@ namespace BeforeTheTide.UI
         private void UpdateWaveTimeline()
         {
             var clock = _gm.TideClock;
-            string boss = (clock.CurrentStage % 10 == 0) ? " [보스]" : "";
+            string boss = (clock.CurrentStage == _gm.Database.MaxStage || clock.CurrentStage == 5) ? " [보스]" : "";
             _stageTitleText.text = $"S{clock.CurrentStage}{boss} | {_gm.State.GetBeachTierLabel()}";
 
             var nextWave = clock.PeekNextWaveSpec();
@@ -504,15 +574,6 @@ namespace BeforeTheTide.UI
             _feverFillImage.fillAmount = f.NormalizedFill;
             _feverFillImage.color = f.IsActive ? UiBuilderHelper.BucketRed : UiBuilderHelper.ShovelYellow;
             _feverText.text = f.IsActive ? $"피버 x2! {f.FeverTimeLeft:0}초" : $"피버 {Mathf.RoundToInt(f.NormalizedFill * 100f)}%";
-        }
-
-        private void UpdateTreeButtonPulse()
-        {
-            if (_treeBtn == null || !_treeBtn.gameObject.activeSelf || _gm.Shop == null) return;
-            bool hasBuy = _gm.Shop.HasAnyAffordableUpgrade();
-            _treeBtnRt.localScale = hasBuy ? Vector3.one * (1f + Mathf.Sin(Time.unscaledTime * 4.5f) * 0.06f) : Vector3.one;
-            if (_treeBtnImg != null)
-                _treeBtnImg.color = hasBuy ? new Color(1f, 0.96f, 0.72f, 1f) : Color.white;
         }
 
         private void UpdateActiveSkillCooldowns()

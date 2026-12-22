@@ -95,12 +95,20 @@ namespace BeforeTheTide.Data
             return data;
         }
 
+        public int MaxStage => Mathf.Max(1, Balance.MaxStage);
+
         public int GetBeachTierForStage(int stage)
         {
             int maxTier = Balance.BeachTierWidths != null && Balance.BeachTierWidths.Length > 0
                 ? Balance.BeachTierWidths.Length - 1
                 : 4;
-            return Mathf.Clamp((Mathf.Max(1, stage) - 1) / 10, 0, maxTier);
+            int stagesPerTier = Mathf.Max(1, MaxStage / (maxTier + 1));
+            return Mathf.Clamp((Mathf.Max(1, stage) - 1) / stagesPerTier, 0, maxTier);
+        }
+
+        public int GetCheckpointStage(int stage)
+        {
+            return Mathf.Clamp(stage, 1, MaxStage);
         }
 
         public string GetBeachTierName(int tier)
@@ -125,9 +133,9 @@ namespace BeforeTheTide.Data
 
         public int GetTotalWavesForStage(int stage)
         {
-            int s = Mathf.Clamp(stage, 1, 50);
-            int bossBonus = (s % 10 == 0) ? 1 : 0;
-            return Mathf.Clamp(3 + (s - 1) / 12 + bossBonus, 3, 7);
+            int s = Mathf.Clamp(stage, 1, MaxStage);
+            int bossBonus = (s == MaxStage) ? 1 : 0;
+            return Mathf.Clamp(3 + (s - 1) / 3 + bossBonus, 3, 6);
         }
 
         public float GetWaveIntervalSec(int longEbbLevel)
@@ -137,10 +145,10 @@ namespace BeforeTheTide.Data
 
         public TideData GetTide(int stageNumber)
         {
-            int s = Mathf.Clamp(stageNumber, 1, 50);
+            int s = Mathf.Clamp(stageNumber, 1, MaxStage);
             int tier = GetBeachTierForStage(s);
-            bool isBoss = (s % 10 == 0);
-            bool isNight = s >= 41;
+            bool isBoss = (s == MaxStage || s == 5);
+            bool isNight = tier >= 4;
 
             TideData preset = null;
             if (_tidesByNumber.TryGetValue(tier + 1, out var byKey))
@@ -248,31 +256,42 @@ namespace BeforeTheTide.Data
 
         public float CalculateWaveHeightCm(int stageNumber, bool isBigWave, bool isHighTideWave, bool isGreatTide)
         {
-            int s = Mathf.Clamp(stageNumber, 1, 50);
+            int s = Mathf.Clamp(stageNumber, 1, MaxStage);
             int tier = GetBeachTierForStage(s);
-            bool isBoss = (s % 10 == 0);
-            float baseH = 16f + 1.9f * (s - 1) + 5f * tier;
-            if (isBoss) baseH *= 1.18f;
+            bool isBoss = (s == MaxStage || s == 5);
+            float baseH = 16f + 3.4f * (s - 1) + 3.5f * tier;
+            if (isBoss) baseH *= 1.15f;
 
-            if (isGreatTide) return baseH * 1.65f;
-            if (isHighTideWave) return baseH * 1.45f;
-            if (isBigWave) return baseH * 1.22f;
+            if (isGreatTide) return baseH * 1.55f;
+            if (isHighTideWave) return baseH * 1.40f;
+            if (isBigWave) return baseH * 1.20f;
             return baseH;
         }
 
         public float CalculateWaveVolume(int stageNumber, float normalizedProgress, bool isBigWave, bool isHighTideWave, bool isGreatTide)
         {
-            int s = Mathf.Clamp(stageNumber, 1, 50);
+            int s = Mathf.Clamp(stageNumber, 1, MaxStage);
             int w = GetActiveWidthForStage(s);
-            bool isBoss = (s % 10 == 0);
+            bool isBoss = (s == MaxStage || s == 5);
             float sm1 = s - 1;
-            float volPerCol = (40f + 12f * sm1 + 0.45f * sm1 * sm1) * (0.75f + 1.25f * Mathf.Clamp01(normalizedProgress));
-            if (isBoss) volPerCol *= 1.28f;
+            float volPerCol = (40f + 18f * sm1 + 1.8f * sm1 * sm1) * (0.75f + 1.25f * Mathf.Clamp01(normalizedProgress));
+            if (isBoss) volPerCol *= 1.22f;
 
-            if (isGreatTide) volPerCol *= 2.6f;
-            else if (isHighTideWave) volPerCol *= 2.0f;
-            else if (isBigWave) volPerCol *= 1.4f;
+            if (isGreatTide) volPerCol *= 2.3f;
+            else if (isHighTideWave) volPerCol *= 1.85f;
+            else if (isBigWave) volPerCol *= 1.35f;
             return volPerCol * w;
+        }
+
+        public int CalculateSurvivalSeaGlass(int stage, float survivedSec, bool victory, int lensLv)
+        {
+            int s = Mathf.Clamp(stage, 1, MaxStage);
+            float sec = Mathf.Max(1f, survivedSec);
+            double stageMult = Math.Pow(Balance.SeaGlassStageGrowth, s - 1);
+            double raw = sec * Balance.BaseSeaGlassPerSec * stageMult;
+            if (victory) raw *= Balance.VictorySeaGlassMult;
+            raw *= (1.0 + 0.12 * Mathf.Max(0, lensLv));
+            return Mathf.Max(1, Mathf.RoundToInt((float)raw));
         }
 
         public int CalculateStageSeaGlass(int stage, bool victory, int wavesSurvived, int totalWaves, double bonusScore, int lensLv)

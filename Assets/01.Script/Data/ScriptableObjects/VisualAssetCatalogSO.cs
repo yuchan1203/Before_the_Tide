@@ -1,7 +1,15 @@
+using System;
 using UnityEngine;
 
 namespace BeforeTheTide.Data
 {
+    [Serializable]
+    public struct NamedSprite
+    {
+        public string Id;
+        public Sprite Sprite;
+    }
+
     [CreateAssetMenu(menuName = "BeforeTheTide/Data/VisualAssetCatalog", fileName = "VisualAssetCatalog")]
     public class VisualAssetCatalogSO : ScriptableObject
     {
@@ -77,6 +85,29 @@ namespace BeforeTheTide.Data
         public Sprite UiBarBg;
         public Sprite UiBarFill;
         public Sprite UiBadgeSquare;
+
+        [Header("2D Vector UI Icons")]
+        public NamedSprite[] UiIcons;
+
+        [Header("Skill Tree Vector Sprites")]
+        public Sprite SkillTreeBgTile;
+        public Sprite SkillNodeCompleted;
+        public Sprite SkillNodePurchasable;
+        public Sprite SkillNodeUnaffordable;
+        public Sprite SkillNodeLocked;
+        public Sprite SkillRibbonGreen;
+        public Sprite SkillRibbonRed;
+        public Sprite SkillTooltipFrame;
+
+        public Sprite GetIcon(string id)
+        {
+            if (string.IsNullOrEmpty(id) || UiIcons == null) return null;
+            for (int i = 0; i < UiIcons.Length; i++)
+            {
+                if (UiIcons[i].Id == id) return UiIcons[i].Sprite;
+            }
+            return null;
+        }
 
         [Header("Kenney Audio Clips (read-only refs)")]
         public AudioClip[] DigClips;

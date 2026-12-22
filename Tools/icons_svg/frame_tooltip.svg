@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <polygon points="14,2 114,2 126,14 126,114 114,126 14,126 2,114 2,14" fill="#141E2B"/>
+  <polygon points="15,5 113,5 123,15 123,113 113,123 15,123 5,113 5,15" fill="#E3D2B4"/>
+  <polygon points="123,15 123,113 113,123 15,123 19,117 110,117 117,110 117,19" fill="#B8A280"/>
+  <!-- Corner caps -->
+  <polygon points="5,15 15,5 22,5 5,22" fill="#FFF4DC"/>
+  <polygon points="106,5 113,5 123,15 123,22" fill="#FFF4DC"/>
+  <polygon points="5,106 22,123 15,123 5,113" fill="#9E8968"/>
+  <polygon points="123,106 123,113 113,123 106,123" fill="#9E8968"/>
+  <!-- Inner dark border & navy fill -->
+  <rect x="11" y="11" width="106" height="106" rx="2" fill="#141E2B"/>
+  <rect x="14" y="14" width="100" height="100" rx="1" fill="#253C5C"/>
+</svg>

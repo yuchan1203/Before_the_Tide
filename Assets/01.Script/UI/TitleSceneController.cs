@@ -157,7 +157,7 @@ namespace BeforeTheTide.UI
             SessionContext.Database = await SessionContext.DesignProvider.LoadAsync();
             SessionContext.InitialSaveData = await SessionContext.Repository.LoadAsync(SessionContext.Auth.UserId, SessionContext.Auth.AccessToken);
             SessionContext.StatusNotice = SessionContext.DesignProvider.SourceNote;
-            SceneManager.LoadScene("GameScene");
+            SceneManager.LoadScene("SkillTreeScene");
         }
 
         private void Update()

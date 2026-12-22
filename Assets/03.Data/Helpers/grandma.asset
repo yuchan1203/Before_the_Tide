@@ -21,6 +21,6 @@ MonoBehaviour:
     CostGrowth: 1.15
     MaxCount: 5
     Milestones: 0a0000001900000032000000
-    UnlockTide: 25
+    UnlockTide: 8
     Description: "\uC2E0\uCD95 \uB0B4\uAD6C +15%"
     ShirtHex: '#E8483B'

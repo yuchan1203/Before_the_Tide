@@ -81,6 +81,103 @@ MonoBehaviour:
   UiBarBg: {fileID: 21300000, guid: 9ee1da57fe38225428903347d3f5bde3, type: 3}
   UiBarFill: {fileID: 21300000, guid: 80ea8e3108127a8489dde8706c3bd959, type: 3}
   UiBadgeSquare: {fileID: 21300000, guid: 4bf3c27d4d05c8445a4295ee9f2acfcf, type: 3}
+  UiIcons:
+  - Id: bolt
+    Sprite: {fileID: 21300000, guid: de224a2d382319a44bd6581a838f0619, type: 3}
+  - Id: bottle
+    Sprite: {fileID: 21300000, guid: e8b9d4705f19625408a873e08bee085a, type: 3}
+  - Id: call_wave
+    Sprite: {fileID: 21300000, guid: ff83ea154cf286841af5bad82c6190f9, type: 3}
+  - Id: core_seed
+    Sprite: {fileID: 21300000, guid: f23a530bdfcf20b4692cfbfffba772db, type: 3}
+  - Id: dig
+    Sprite: {fileID: 21300000, guid: 8cb80fd7b0094b9499a1cc23a2bfe6ac, type: 3}
+  - Id: drag_build
+    Sprite: {fileID: 21300000, guid: d2acbcb2d1d660c48b1e226bd0fa676e, type: 3}
+  - Id: drain
+    Sprite: {fileID: 21300000, guid: 8b9edc4bfe6674e44a29ca95102d6c22, type: 3}
+  - Id: early_start
+    Sprite: {fileID: 21300000, guid: 74c31a31f597b034d8552a49ece85f41, type: 3}
+  - Id: ebb_clock
+    Sprite: {fileID: 21300000, guid: 2043bb854b0822347abb75a7c6d03beb, type: 3}
+  - Id: equipment
+    Sprite: {fileID: 21300000, guid: de7f35d1e368982489602bdfa7ab666d, type: 3}
+  - Id: eye
+    Sprite: {fileID: 21300000, guid: e82fb0984a660434fa9e4b2c9d49607b, type: 3}
+  - Id: flag
+    Sprite: {fileID: 21300000, guid: 5caa4748d46c90642ad093fc2680f06d, type: 3}
+  - Id: foundation
+    Sprite: {fileID: 21300000, guid: fb65775dfa81ef949b59b9c15a2af598, type: 3}
+  - Id: friends
+    Sprite: {fileID: 21300000, guid: c0d6d7a9dc80a284eb01d2b7363a3e15, type: 3}
+  - Id: glass
+    Sprite: {fileID: 21300000, guid: 0ead3a98999d35d4489f28a7657d7070, type: 3}
+  - Id: hands
+    Sprite: {fileID: 21300000, guid: ddf6b437ce5045142826004f73a8a0fc, type: 3}
+  - Id: helpers
+    Sprite: {fileID: 21300000, guid: 3879a5ef8c2e149479a3c5e4d8c62cf2, type: 3}
+  - Id: hold_dig
+    Sprite: {fileID: 21300000, guid: 45e9dc45a7701b844b52239a2153aaa5, type: 3}
+  - Id: house
+    Sprite: {fileID: 21300000, guid: 45f68362f0a77ae4d9964a3457609c14, type: 3}
+  - Id: lens
+    Sprite: {fileID: 21300000, guid: 28eb9c8476a69b74d9ed5cc1a768fb69, type: 3}
+  - Id: lighthouse
+    Sprite: {fileID: 21300000, guid: 4808086fe8686444294ba730a439476e, type: 3}
+  - Id: lock
+    Sprite: {fileID: 21300000, guid: bf6e90d6138ddbf46b8806b2f346cdbb, type: 3}
+  - Id: mound
+    Sprite: {fileID: 21300000, guid: dd6b2d2b955fe2d4aa6a92c83e5b706f, type: 3}
+  - Id: pause
+    Sprite: {fileID: 21300000, guid: fd0ac135a1605a649a82816d1976e3c3, type: 3}
+  - Id: pier
+    Sprite: {fileID: 21300000, guid: 2ea2d4a72fd33f8449a4c4707ad53a8e, type: 3}
+  - Id: repair
+    Sprite: {fileID: 21300000, guid: 2e82303759a63fe41bc11c81d279f1f5, type: 3}
+  - Id: rumor
+    Sprite: {fileID: 21300000, guid: e68319ed45d95a743ab038b78b3ade8a, type: 3}
+  - Id: sand
+    Sprite: {fileID: 21300000, guid: 4710431ff8a7b0047a3ff533df869283, type: 3}
+  - Id: sandbag
+    Sprite: {fileID: 21300000, guid: 4586fd94ee0cf9646bce14e6a9a2f88f, type: 3}
+  - Id: sand_gate
+    Sprite: {fileID: 21300000, guid: 45992bb60f830c34aa5723ab570d34e4, type: 3}
+  - Id: seawall
+    Sprite: {fileID: 21300000, guid: 4e44a87c3c6930843a9e87d9a6177fb8, type: 3}
+  - Id: settings
+    Sprite: {fileID: 21300000, guid: 61c5ed9b0b767ba42b0620a8745981c9, type: 3}
+  - Id: shell
+    Sprite: {fileID: 21300000, guid: 0482bf5e1f986814391d726498fd1099, type: 3}
+  - Id: shell_decor
+    Sprite: {fileID: 21300000, guid: 49413515f80944d48b6efcc9031d9ecb, type: 3}
+  - Id: shield
+    Sprite: {fileID: 21300000, guid: 61335da5733239043ae00c1756aa06d5, type: 3}
+  - Id: sweep
+    Sprite: {fileID: 21300000, guid: ae3f2cbf638b1e84680f723554e7edef, type: 3}
+  - Id: tower
+    Sprite: {fileID: 21300000, guid: 80cc974bee9ffe442bd9454fd1e2aa2e, type: 3}
+  - Id: tree
+    Sprite: {fileID: 21300000, guid: ca95343dcb00544408776b51903f3bea, type: 3}
+  - Id: trench
+    Sprite: {fileID: 21300000, guid: 945c75835f3e0f24bacf00a789fb8256, type: 3}
+  - Id: wall
+    Sprite: {fileID: 21300000, guid: d325f20912cf6694e9fb257c37a26668, type: 3}
+  - Id: water
+    Sprite: {fileID: 21300000, guid: db07f150bb4a09e4d907d0b92dec75cd, type: 3}
+  - Id: wave
+    Sprite: {fileID: 21300000, guid: d28baca76e943f948b9535ea9bbadb67, type: 3}
+  - Id: wave_breaker
+    Sprite: {fileID: 21300000, guid: bdd4175546603f645b1af07f2099868f, type: 3}
+  - Id: wet_sand
+    Sprite: {fileID: 21300000, guid: dad80e52176684c46bb4d46238985f1a, type: 3}
+  SkillTreeBgTile: {fileID: 21300000, guid: 67896adda7e919b489c568d744d53292, type: 3}
+  SkillNodeCompleted: {fileID: 21300000, guid: cf94ae4bca7d26842af0f633f98328e5, type: 3}
+  SkillNodePurchasable: {fileID: 21300000, guid: 0b06535921c511c4bb17c684cd04d99a, type: 3}
+  SkillNodeUnaffordable: {fileID: 21300000, guid: 0adcdc09268cffe49bdf2b3168038c7b, type: 3}
+  SkillNodeLocked: {fileID: 21300000, guid: ddfe12ce00877244491972210e9b24fc, type: 3}
+  SkillRibbonGreen: {fileID: 21300000, guid: 3d62f7a56dc4bdc43b1118db48ab69ad, type: 3}
+  SkillRibbonRed: {fileID: 21300000, guid: 681e39676ca433e44a19660aa5e26272, type: 3}
+  SkillTooltipFrame: {fileID: 21300000, guid: 9ed4ffa365b46bb4095c4be98efe2afd, type: 3}
   DigClips:
   - {fileID: 8300000, guid: 192dd33350d03a64d9ee6240a2f36966, type: 3}
   - {fileID: 8300000, guid: 1eea25fd56bb0e1408be26649e4e0f34, type: 3}

@@ -92,6 +92,7 @@ namespace BeforeTheTide.Core
         private GameFeedbackCoordinator _feedback;
         private ToolInputRouter _inputRouter;
         private float _hitstopTimer;
+        private float _hitstopScale = 0.08f;
 
         private void Awake()
         {
@@ -140,7 +141,7 @@ namespace BeforeTheTide.Core
                 () => OnToolChanged?.Invoke(),
                 HandleCoreCastleCollapsed,
                 () => FinishRunAndSettle(true),
-                duration => _hitstopTimer = duration,
+                TriggerTimeEffect,
                 () => _ = SaveGameAsync());
 
             GridInput.Initialize(
@@ -181,7 +182,7 @@ namespace BeforeTheTide.Core
             HelperSystem.Initialize(Database, State, Run, Wallet, Repair, () => Fever.CurrentMultiplier);
             Build = new BuildSystem(Database, State, Run, Grid, Wallet, () => HelperSystem.GetCount("grandma"));
             AppealSystem.Initialize(Database, State, Run, Grid, Wallet, () => Fever.CurrentMultiplier);
-            Settlement = new SettlementSystem(Database, State, Run, Grid, Wallet, AppealSystem);
+            Settlement = new SettlementSystem(Database, State, Run, Grid, Wallet, AppealSystem, () => HelperSystem.GetTotalCount());
             Shop = new UpgradeShopSystem(Database, State);
         }
 
@@ -190,6 +191,7 @@ namespace BeforeTheTide.Core
             TerrainBuilder.Initialize(Grid, ToonSandMaterial);
             CameraRig.Initialize(Grid, Database.Balance);
             TideClock.Initialize(Database);
+            TideClock.IsWaveActive = () => WaveDirector != null && WaveDirector.Phase != WavePhase.Idle;
             WaveDirector.Initialize(Database, Grid, TideClock, Damage, State);
             WaveDirector.SetActiveSkills(ActiveSkills);
             ActiveSkills.OnTryBreakActiveWave = () => WaveDirector.ApplyMidWaveBreaker();
@@ -227,22 +229,43 @@ namespace BeforeTheTide.Core
                 OnTipRequested?.Invoke(startTip);
         }
 
+        public void ContinueExpeditionNextStage()
+        {
+            _hitstopTimer = 0f;
+            string startTip = _runSetup.ContinueToNextStage();
+            Time.timeScale = TimeSpeed;
+
+            OnNewRunStarted?.Invoke();
+            OnToolChanged?.Invoke();
+
+            if (!string.IsNullOrEmpty(startTip))
+                OnTipRequested?.Invoke(startTip);
+        }
+
         public void SelectStageAndStart(int stage)
         {
-            State.CurrentStage = Mathf.Clamp(stage, 1, State.HighestUnlockedStage);
+            int target = Mathf.Clamp(stage, 1, State.HighestUnlockedStage);
+            State.CurrentStage = target;
             Run.IsInShop = false;
             Run.IsSettling = false;
             Run.IsEndingShown = false;
+            Run.PendingContinueExpedition = false;
+            Run.PendingRestartExpedition = false;
             _ = SaveGameAsync();
             StartRun();
         }
 
         public void OpenSkillTree()
         {
-            Run.IsSettling = false;
-            Run.IsInShop = true;
-            TideClock.IsPaused = true;
-            OnOpenSkillTree?.Invoke();
+            ReturnToSkillTree();
+        }
+
+        public void ReturnToSkillTree()
+        {
+            Time.timeScale = 1f;
+            SessionContext.InitialSaveData = State.ToSaveData();
+            _ = SaveGameAsync();
+            SceneManager.LoadScene("SkillTreeScene");
         }
 
         public void CallWaveEarly()
@@ -273,7 +296,9 @@ namespace BeforeTheTide.Core
             if (Run.IsSettling) return;
             Run.IsSettling = true;
             TideClock.IsPaused = true;
-            LastSettlement = Settlement.ComputeAndGrant(victory, Run.WavesClearedThisRun, TideClock.TotalWaves);
+            LastSettlement = Settlement.ComputeAndGrant(victory, Run.WavesClearedThisRun, TideClock.TotalWaves, TideClock.ElapsedSec);
+            Run.PendingContinueExpedition = false;
+            Run.PendingRestartExpedition = !LastSettlement.IsGreatTideEnding;
             _ = SaveGameAsync();
 
             if (LastSettlement.IsGreatTideEnding)
@@ -295,6 +320,8 @@ namespace BeforeTheTide.Core
         {
             Run.IsInShop = false;
             Run.IsEndingShown = false;
+            Run.PendingContinueExpedition = false;
+            Run.PendingRestartExpedition = false;
             _ = SaveGameAsync();
             StartRun();
         }
@@ -305,9 +332,18 @@ namespace BeforeTheTide.Core
         public bool IsCurrentToolRepeatable() => _inputRouter != null && _inputRouter.IsCurrentToolRepeatable();
         public bool TryBuyEquipmentTool(string toolId) => _inputRouter != null && _inputRouter.TryBuyEquipmentTool(toolId);
 
+        public void TriggerTimeEffect(float durationSec, float scale)
+        {
+            if (Run == null || Run.IsPaused || Run.IsSettling || Run.IsInShop) return;
+            _hitstopTimer = Mathf.Max(_hitstopTimer, durationSec);
+            _hitstopScale = Mathf.Clamp(scale, 0.05f, 1f);
+            Time.timeScale = _hitstopScale;
+        }
+
         public void SetPaused(bool paused)
         {
             Run.IsPaused = paused;
+            if (paused) _hitstopTimer = 0f;
             TideClock.IsPaused = paused || Run.IsSettling || Run.IsInShop;
             Time.timeScale = paused ? 0f : TimeSpeed;
         }
@@ -329,6 +365,7 @@ namespace BeforeTheTide.Core
         public void ReturnToTitle()
         {
             Time.timeScale = 1f;
+            SessionContext.InitialSaveData = State.ToSaveData();
             _ = SaveGameAsync();
             SceneManager.LoadScene("TitleScene");
         }
@@ -344,11 +381,11 @@ namespace BeforeTheTide.Core
         {
             if (!IsReady) return;
 
-            if (_hitstopTimer > 0f)
+            if (_hitstopTimer > 0f && !Run.IsPaused && !Run.IsSettling && !Run.IsInShop)
             {
                 _hitstopTimer -= Time.unscaledDeltaTime;
-                Time.timeScale = 0.08f;
-                if (_hitstopTimer <= 0f && !Run.IsPaused && !Run.IsSettling && !Run.IsInShop)
+                Time.timeScale = _hitstopScale;
+                if (_hitstopTimer <= 0f)
                     Time.timeScale = TimeSpeed;
             }
 

@@ -56,6 +56,46 @@ namespace BeforeTheTide.Editor
             EditorSceneManager.SaveScene(scene, SceneRoot + "/TitleScene.unity");
         }
 
+        public static void BuildSkillTreeScene(TMP_FontAsset font, DesignDatabaseSO db, VisualAssetCatalogSO catalog, SupabaseConfigSO supa)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            var camGo = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
+            camGo.tag = "MainCamera";
+            var cam = camGo.GetComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.24f, 0.34f, 0.48f);
+            cam.orthographic = true;
+
+            new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+
+            var ctrlGo = new GameObject("SkillTreeSceneController", typeof(SkillTreeSceneController));
+            var ctrl = ctrlGo.GetComponent<SkillTreeSceneController>();
+            ctrl.DefaultFont = font;
+            ctrl.DatabaseAsset = db;
+            ctrl.VisualCatalog = catalog;
+            ctrl.SupabaseConfig = supa;
+
+            EditorSceneManager.SaveScene(scene, SceneRoot + "/SkillTreeScene.unity");
+        }
+
+        public static string BuildSkillTreeSceneOnly()
+        {
+            var font = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/ThirdParty/TextMesh Pro/Fonts/주아.asset");
+            var db = UnityEditor.AssetDatabase.LoadAssetAtPath<DesignDatabaseSO>("Assets/03.Data/DesignDatabase.asset");
+            var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualAssetCatalogSO>("Assets/03.Data/VisualAssetCatalog.asset");
+            var supa = UnityEditor.AssetDatabase.LoadAssetAtPath<SupabaseConfigSO>("Assets/03.Data/SupabaseConfig.asset");
+            BuildSkillTreeScene(font, db, catalog, supa);
+            UnityEditor.EditorBuildSettings.scenes = new[]
+            {
+                new UnityEditor.EditorBuildSettingsScene(SceneRoot + "/TitleScene.unity", true),
+                new UnityEditor.EditorBuildSettingsScene(SceneRoot + "/SkillTreeScene.unity", true),
+                new UnityEditor.EditorBuildSettingsScene(SceneRoot + "/GameScene.unity", true)
+            };
+            UnityEditor.AssetDatabase.SaveAssets();
+            return "OK";
+        }
+
         public static void BuildGameScene(TMP_FontAsset font, DesignDatabaseSO db, VisualAssetCatalogSO catalog, SupabaseConfigSO supa, Material sandMat, Material oceanMat, Material landWaterMat)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

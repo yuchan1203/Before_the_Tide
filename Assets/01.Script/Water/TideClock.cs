@@ -34,6 +34,7 @@ namespace BeforeTheTide.Water
         public int CurrentStage => CurrentTideNumber;
 
         public event Action<WaveSpec> OnWavePreviewStart;
+        public Func<bool> IsWaveActive;
 
         private GameDesignDatabase _db;
         private bool _previewSentForNextWave;
@@ -45,7 +46,7 @@ namespace BeforeTheTide.Water
 
         public void StartNewRun(int stageNumber, int longEbbLevel)
         {
-            CurrentTideNumber = Mathf.Clamp(stageNumber, 1, 50);
+            CurrentTideNumber = Mathf.Clamp(stageNumber, 1, _db.MaxStage);
             TotalWaves = _db.GetTotalWavesForStage(CurrentTideNumber);
             WaveIntervalSec = _db.GetWaveIntervalSec(longEbbLevel);
             ElapsedSec = 0f;
@@ -62,9 +63,9 @@ namespace BeforeTheTide.Water
         {
             int nextIndex = Mathf.Min(TotalWaves, WaveCount + 1);
             bool isFinal = nextIndex >= TotalWaves;
-            bool isGreat = isFinal && CurrentTideNumber >= 50;
+            bool isGreat = isFinal && CurrentTideNumber >= _db.MaxStage;
             bool isHigh = isFinal && !isGreat;
-            bool isBoss = (CurrentTideNumber % 10 == 0);
+            bool isBoss = (CurrentTideNumber == _db.MaxStage || CurrentTideNumber == 5);
             bool isBig = !isFinal && nextIndex >= 2 && (nextIndex % 2 == 0 || isBoss);
             float prog = TotalWaves > 0 ? (float)nextIndex / TotalWaves : 1f;
             float h = _db.CalculateWaveHeightCm(CurrentTideNumber, isBig, isHigh, isGreat);
@@ -91,7 +92,7 @@ namespace BeforeTheTide.Water
                 return;
             }
 
-            bool isBoss = (CurrentTideNumber % 10 == 0);
+            bool isBoss = (CurrentTideNumber == _db.MaxStage || CurrentTideNumber == 5);
             bool isBig = WaveCount >= 2 && (WaveCount % 2 == 0 || isBoss);
             float prog = TotalWaves > 0 ? (float)WaveCount / TotalWaves : 1f;
             var spec = new WaveSpec
@@ -123,8 +124,8 @@ namespace BeforeTheTide.Water
             ElapsedSec = DurationSec;
             SeaLevelCm = _db.Balance.HighTideCm;
             HighTideTriggered = true;
-            bool isGreat = CurrentTideNumber >= 50;
-            bool isBoss = (CurrentTideNumber % 10 == 0);
+            bool isGreat = CurrentTideNumber >= _db.MaxStage;
+            bool isBoss = (CurrentTideNumber == _db.MaxStage || CurrentTideNumber == 5);
             var spec = new WaveSpec
             {
                 WaveIndex = WaveCount,
@@ -142,6 +143,7 @@ namespace BeforeTheTide.Water
         private void Update()
         {
             if (_db == null || IsPaused || FocusPaused || HighTideTriggered) return;
+            if (IsWaveActive != null && IsWaveActive()) return;
 
             float dt = Time.deltaTime;
             ElapsedSec = Mathf.Min(DurationSec, ElapsedSec + dt);
@@ -161,7 +163,7 @@ namespace BeforeTheTide.Water
                     return;
                 }
 
-                bool isBoss = (CurrentTideNumber % 10 == 0);
+                bool isBoss = (CurrentTideNumber == _db.MaxStage || CurrentTideNumber == 5);
                 bool isBig = WaveCount >= 2 && (WaveCount % 2 == 0 || isBoss);
                 float prog = TotalWaves > 0 ? (float)WaveCount / TotalWaves : 1f;
                 var spec = new WaveSpec

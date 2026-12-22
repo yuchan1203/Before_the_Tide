@@ -22,10 +22,20 @@ MonoBehaviour:
     BaseRunDurationSec: 180
     LongEbbBonusSecPerLv: 2.5
     GreatTideDurationSec: 600
-    BaseStartSand: 20
-    BaseStartWater: 6
+    BaseStartSand: 25
+    BaseStartWater: 8
+    MaxStage: 10
+    BasePassiveSandPerSec: 2
+    BasePassiveWaterPerSec: 0.6
+    WaveClearSandBonus: 15
+    WaveClearWaterBonus: 4
+    BaseSeaGlassPerSec: 0.3
+    SeaGlassStageGrowth: 1.35
+    VictorySeaGlassMult: 1.5
     DigsPerTrenchLevel: 4
     SmartRepairThreshold: 0.98
+    EbbHealRatio: 0.3
+    CheckpointInterval: 5
     StarterUpgradeIds:
     - core_seed
     - unlock_water_wall
@@ -34,15 +44,24 @@ MonoBehaviour:
     - unlock_drag_build
     - core_shield
     - unlock_trench
+    - unlock_sandbag
     CoreCastleBaseHp: 32
     FeverChargeMax: 100
     FeverDurationSec: 10
     FeverMultiplier: 2
     EarlyWaveShellBonus: 0.5
     BaseDriftBottleChance: 0.25
-    WaveIntervalSec: 14
-    WavePreviewSec: 1.8
-    WaveSurgeSec: 1.4
+    WaveIntervalSec: 12
+    WavePreviewSec: 3
+    WaveSurgeSec: 4.5
+    LiveResolveIntervalSec: 0.2
+    LiveSurgeStartRatio: 0.35
+    LiveDamageScale: 1.35
+    BuildBlockWaterDepthCm: 1
+    SlowMoScale: 0.35
+    SlowMoSec: 0.7
+    NearMissCm: 3
+    NearMissShellPerStage: 5
     WaveDrainAnimSec: 8
     WetSandDrySec: 18
     RapidTampCooldownSec: 22
@@ -67,7 +86,7 @@ MonoBehaviour:
     RuinsHeightRatio: 0.3
     RuinsRebuildCostRatio: 0.5
     RepairSandCost: 2
-    RepairHpGain: 10
+    RepairHpGain: 14
     RepairHpThreshold: 0.5
     OvertopDamageMult: 3
     AdjacentDamageMult: 1

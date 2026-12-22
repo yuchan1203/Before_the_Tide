@@ -26,7 +26,18 @@ namespace BeforeTheTide.Water
 
         public void ApplyWaveImpact(FloodSolver solver)
         {
+            ApplyWaveImpactScaled(solver, 1f, null, true);
+        }
+
+        public void ApplyWaveImpactScaled(
+            FloodSolver solver,
+            float scale,
+            bool[] revealedMask,
+            bool collapseTemporary)
+        {
             if (solver == null || solver.FloodedCount <= 0) return;
+            if (scale <= 0f && !collapseTemporary) return;
+
             var bal = _db.Balance;
             float finalLevel = solver.FinalLevelCm;
 
@@ -36,7 +47,7 @@ namespace BeforeTheTide.Water
                 if (!cell.IsStandingStructure) continue;
 
                 var bDef = _db.GetBuilding(cell.StructureId);
-                bool isFlooded = solver.IsFlooded[i];
+                bool isFlooded = solver.IsFlooded[i] && (revealedMask == null || revealedMask[i]);
                 float eff = cell.EffectiveHeightCm;
                 float damage = 0f;
 
@@ -47,7 +58,7 @@ namespace BeforeTheTide.Water
                 }
                 else
                 {
-                    // Check adjacency to flooded cell
+                    // Check adjacency to flooded (and revealed) cell
                     bool touchesFlood = false;
                     bool seaFrontRow = false;
                     for (int d = 0; d < 4; d++)
@@ -56,7 +67,7 @@ namespace BeforeTheTide.Water
                         int ny = cell.Y + DirY[d];
                         if (!_grid.InBounds(nx, ny)) continue;
                         int nIdx = _grid.Index(nx, ny);
-                        if (solver.IsFlooded[nIdx])
+                        if (solver.IsFlooded[nIdx] && (revealedMask == null || revealedMask[nIdx]))
                         {
                             touchesFlood = true;
                             if (ny < cell.Y) seaFrontRow = true;
@@ -70,16 +81,16 @@ namespace BeforeTheTide.Water
                     }
                 }
 
-                if (damage > 0f)
+                if (scale > 0f && damage > 0f)
                 {
                     float reduction = GetProtectionMultiplier(cell.X, cell.Y);
                     if (GetExternalDamageMultiplier != null)
                         reduction *= GetExternalDamageMultiplier();
-                    ApplyDamageToCell(i, damage * reduction);
+                    ApplyDamageToCell(i, damage * reduction * scale);
                 }
 
-                // One-wave temporary sandbags disappear after taking wave impact
-                if (bDef != null && bDef.IsOneWaveTemporary && cell.HasStructure && (isFlooded || damage > 0f))
+                // One-wave temporary sandbags disappear only when collapseTemporary is true
+                if (collapseTemporary && bDef != null && bDef.IsOneWaveTemporary && cell.HasStructure && (isFlooded || damage > 0f))
                 {
                     CollapseCell(i);
                 }

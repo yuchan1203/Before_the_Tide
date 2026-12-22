@@ -10,7 +10,7 @@ namespace BeforeTheTide.Core
         public int TideNumber
         {
             get => CurrentStage;
-            set => CurrentStage = Mathf.Clamp(value, 1, 50);
+            set => CurrentStage = Mathf.Clamp(value, 1, 10);
         }
         public int HighestUnlockedStage { get; set; } = 1;
         public bool HasCompletedFirstRun { get; set; }
@@ -70,7 +70,7 @@ namespace BeforeTheTide.Core
 
         public int GetBeachTier()
         {
-            return Mathf.Clamp((Mathf.Max(1, CurrentStage) - 1) / 10, 0, 4);
+            return Mathf.Clamp((Mathf.Max(1, CurrentStage) - 1) / 2, 0, 4);
         }
 
         public string GetBeachTierLabel()
@@ -118,8 +118,8 @@ namespace BeforeTheTide.Core
             return new SaveData
             {
                 version = 2,
-                tideIndex = Mathf.Clamp(CurrentStage, 1, 50),
-                highestUnlockedStage = Mathf.Clamp(Mathf.Max(HighestUnlockedStage, CurrentStage), 1, 50),
+                tideIndex = Mathf.Clamp(CurrentStage, 1, 10),
+                highestUnlockedStage = Mathf.Clamp(Mathf.Max(HighestUnlockedStage, CurrentStage), 1, 10),
                 hasCompletedFirstRun = HasCompletedFirstRun,
                 seaGlass = SeaGlass,
                 upgradeIds = ids,
@@ -141,8 +141,8 @@ namespace BeforeTheTide.Core
                 return;
             }
 
-            CurrentStage = Mathf.Clamp(data.tideIndex <= 0 ? 1 : data.tideIndex, 1, 50);
-            HighestUnlockedStage = Mathf.Clamp(Mathf.Max(data.highestUnlockedStage, CurrentStage), 1, 50);
+            CurrentStage = Mathf.Clamp(data.tideIndex <= 0 ? 1 : data.tideIndex, 1, 10);
+            HighestUnlockedStage = Mathf.Clamp(Mathf.Max(data.highestUnlockedStage, CurrentStage), 1, 10);
             SeaGlass = Math.Max(0.0, data.seaGlass);
             EverMaxTowerFloor = Mathf.Max(0, data.everMaxTowerFloor);
             EverBuiltLighthouse = data.everBuiltLighthouse;
@@ -180,6 +180,11 @@ namespace BeforeTheTide.Core
         public bool IsSettling { get; set; }
         public bool IsInShop { get; set; }
         public bool IsEndingShown { get; set; }
+        public bool PendingContinueExpedition { get; set; }
+        public bool PendingRestartExpedition { get; set; }
+        public int StageStartStructures { get; set; }
+        public int StageStartHelpers { get; set; }
+        public int StageStartSpectators { get; set; }
         public bool TutorialFirstWaveDone { get; set; }
         public bool TutorialBuiltTower { get; set; }
         public bool TutorialGotWater { get; set; }
@@ -199,6 +204,21 @@ namespace BeforeTheTide.Core
             IsSettling = false;
             IsInShop = false;
             IsEndingShown = false;
+            PendingContinueExpedition = false;
+            PendingRestartExpedition = false;
+        }
+
+        public void ResetForNextStage()
+        {
+            WavesClearedThisRun = 0;
+            CollapsedCount = 0;
+            CoreCollapsedThisRun = false;
+            IsPaused = false;
+            IsSettling = false;
+            IsInShop = false;
+            IsEndingShown = false;
+            PendingContinueExpedition = false;
+            PendingRestartExpedition = false;
         }
     }
 }

@@ -34,8 +34,16 @@ namespace BeforeTheTide.Prestige
         public double TowerScore;
         public double TotalScore;
         public int SeaGlassEarned;
+        public float SurvivedSec;
         public bool IsGreatTideEnding;
         public bool CoreCastleSurvived;
+        public int CheckpointStage;
+        public bool IsExpeditionReset;
+        public int StartStructures;
+        public int StartHelpers;
+        public int EndHelpers;
+        public int StartSpectators;
+        public int EndSpectators;
     }
 
     public class SettlementSystem
@@ -46,6 +54,7 @@ namespace BeforeTheTide.Prestige
         private readonly BeachGrid _grid;
         private readonly Wallet _wallet;
         private readonly AppealSystem _appeal;
+        private readonly Func<int> _getTotalHelpers;
 
         public SettlementSystem(
             GameDesignDatabase db,
@@ -53,7 +62,8 @@ namespace BeforeTheTide.Prestige
             RunState runState,
             BeachGrid grid,
             Wallet wallet,
-            AppealSystem appeal)
+            AppealSystem appeal,
+            Func<int> getTotalHelpers = null)
         {
             _db = db;
             _state = state;
@@ -61,13 +71,14 @@ namespace BeforeTheTide.Prestige
             _grid = grid;
             _wallet = wallet;
             _appeal = appeal;
+            _getTotalHelpers = getTotalHelpers;
         }
 
-        public SettlementSummary ComputeAndGrant(bool victory, int wavesCleared, int totalWaves)
+        public SettlementSummary ComputeAndGrant(bool victory, int wavesCleared, int totalWaves, float survivedSec = -1f)
         {
             _appeal.Recalculate();
 
-            int stage = Mathf.Clamp(_state.CurrentStage, 1, 50);
+            int stage = Mathf.Clamp(_state.CurrentStage, 1, _db.MaxStage);
             int prevTier = _db.GetBeachTierForStage(stage);
             double appealSum = _appeal.TotalAppeal;
             double shells = _wallet.TotalShellsEarnedInRun;
@@ -77,13 +88,17 @@ namespace BeforeTheTide.Prestige
             double towerScore = _db.Balance.SettlementTowerFloorMult * maxFloor;
             double totalScore = _db.CalculateSettlementScore(appealSum, shells, maxFloor);
 
+            float actualSurvivedSec = survivedSec >= 0f
+                ? survivedSec
+                : Mathf.Max(1f, wavesCleared * _db.Balance.WaveIntervalSec);
+
             int lensLv = _state.GetUpgradeLevel("sea_glass_lens");
-            int glassEarned = _db.CalculateStageSeaGlass(stage, victory, wavesCleared, totalWaves, totalScore, lensLv);
+            int glassEarned = _db.CalculateSurvivalSeaGlass(stage, actualSurvivedSec, victory, lensLv);
 
             int cx = _db.Balance.CoreCastleX;
             int cy = _db.Balance.CoreCastleY;
             bool coreSurvived = victory && _grid.InBounds(cx, cy) && _grid.Cells[_grid.Index(cx, cy)].HasStructure;
-            bool isEnding = victory && stage >= 50;
+            bool isEnding = victory && stage >= _db.MaxStage;
             bool mapExpanded = false;
             int newTier = prevTier;
 
@@ -96,16 +111,20 @@ namespace BeforeTheTide.Prestige
                 {
                     _state.EndingSeen = true;
                 }
-                else if (stage == _state.HighestUnlockedStage && _state.HighestUnlockedStage < 50)
+                else
                 {
-                    _state.HighestUnlockedStage++;
-                    _state.CurrentStage = _state.HighestUnlockedStage;
+                    int nextStage = Mathf.Min(_db.MaxStage, stage + 1);
+                    _state.CurrentStage = nextStage;
+                    if (nextStage > _state.HighestUnlockedStage)
+                        _state.HighestUnlockedStage = nextStage;
                     newTier = _db.GetBeachTierForStage(_state.CurrentStage);
                     mapExpanded = (newTier > prevTier);
                 }
             }
-            // On defeat, keep CurrentStage unchanged so the player repeats the same stage!
+            // Defeat: keep CurrentStage unchanged so the player retries the same stage after upgrading!
             _state.NotifyChanged();
+
+            int endHelpers = _getTotalHelpers != null ? _getTotalHelpers() : 0;
 
             return new SettlementSummary
             {
@@ -126,8 +145,16 @@ namespace BeforeTheTide.Prestige
                 TowerScore = towerScore,
                 TotalScore = totalScore,
                 SeaGlassEarned = glassEarned,
+                SurvivedSec = actualSurvivedSec,
                 IsGreatTideEnding = isEnding,
-                CoreCastleSurvived = coreSurvived
+                CoreCastleSurvived = coreSurvived,
+                CheckpointStage = stage,
+                IsExpeditionReset = true,
+                StartStructures = _runState.StageStartStructures,
+                StartHelpers = _runState.StageStartHelpers,
+                EndHelpers = endHelpers,
+                StartSpectators = _runState.StageStartSpectators,
+                EndSpectators = _appeal.SpectatorCount
             };
         }
     }

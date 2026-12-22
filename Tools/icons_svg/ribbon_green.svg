@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="64" viewBox="0 0 96 64">
+      <!-- Drop shadow -->
+      <polygon points="10,4 86,4 86,44 48,63 10,44" fill="rgba(8,14,24,0.42)"/>
+      <!-- Dark outline -->
+      <polygon points="8,0 88,0 88,42 48,60 8,42" fill="#141E2B"/>
+      <!-- Gold trim -->
+      <polygon points="12,2 84,2 84,39 48,55 12,39" fill="#E6B44C"/>
+      <!-- Inner colored ribbon -->
+      <polygon points="17,2 79,2 79,36 48,50 17,36" fill="#5FA66E"/>
+      <!-- Top tuck shadow under node -->
+      <rect x="17" y="2" width="62" height="8" fill="#2C5E38" opacity="0.45"/>
+    </svg>

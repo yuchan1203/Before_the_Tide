@@ -21,6 +21,7 @@ namespace BeforeTheTide.UI
             if (Content == null) return;
             float next = Mathf.Clamp(Content.localScale.x + eventData.scrollDelta.y * 0.08f, MinZoom, MaxZoom);
             Content.localScale = Vector3.one * next;
+            ClampContent();
         }
 
         public void ResetView(float defaultZoom = 0.72f)

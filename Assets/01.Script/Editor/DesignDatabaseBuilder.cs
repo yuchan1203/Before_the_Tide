@@ -86,9 +86,9 @@ namespace BeforeTheTide.Editor
             {
                 MakeHelper("brother", "동생", HelperRole.SandPerSec, 0.6, 8, 0, 1, "모래 +0.6/초", "#F6C744"),
                 MakeHelper("friend", "친구", HelperRole.WaterPerSec, 0.3, 20, 0, 1, "물 +0.3/초", "#5BBCC4"),
-                MakeHelper("cousin", "사촌 언니", HelperRole.RepairHpPerSec, 3.0, 150, 0, 5, "자동 수리 3/초", "#E68AC3"),
-                MakeHelper("dad", "아빠", HelperRole.SandPerSec, 6.0, 600, 0, 15, "모래 +6/초", "#3E7BB6"),
-                MakeHelper("grandma", "할머니", HelperRole.NewBuildHpBonusPercent, 15.0, 1500, 5, 25, "신축 내구 +15%", "#E8483B")
+                MakeHelper("cousin", "사촌 언니", HelperRole.RepairHpPerSec, 3.0, 150, 0, 3, "자동 수리 3/초", "#E68AC3"),
+                MakeHelper("dad", "아빠", HelperRole.SandPerSec, 6.0, 600, 0, 5, "모래 +6/초", "#3E7BB6"),
+                MakeHelper("grandma", "할머니", HelperRole.NewBuildHpBonusPercent, 15.0, 1500, 5, 8, "신축 내구 +15%", "#E8483B")
             };
         }
 

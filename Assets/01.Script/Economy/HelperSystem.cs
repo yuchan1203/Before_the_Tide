@@ -49,6 +49,13 @@ namespace BeforeTheTide.Economy
             return _counts.TryGetValue(helperId, out int c) ? c : 0;
         }
 
+        public int GetTotalCount()
+        {
+            int total = 0;
+            foreach (var kv in _counts) total += kv.Value;
+            return total;
+        }
+
         public bool IsUnlocked(HelperData def)
         {
             return def != null && _state.AreHelpersUnlocked && _state.HighestUnlockedStage >= def.UnlockTide;
@@ -87,8 +94,12 @@ namespace BeforeTheTide.Economy
         public void UpdateRates()
         {
             if (_db == null || _wallet == null) return;
-            double sandRate = 0.0;
-            double waterRate = 0.0;
+            int strongLv = _state != null ? _state.GetUpgradeLevel("strong_hands") : 0;
+            double passiveMult = Math.Pow(1.25, Math.Max(0, strongLv - 1));
+            double sandRate = _db.Balance.BasePassiveSandPerSec * passiveMult;
+            double waterRate = (_state != null && _state.IsWaterUnlocked)
+                ? _db.Balance.BasePassiveWaterPerSec * passiveMult
+                : 0.0;
 
             for (int i = 0; i < _db.Helpers.Count; i++)
             {
