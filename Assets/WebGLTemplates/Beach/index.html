@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>밀물 전에</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1E3A4C; font-family: sans-serif; }
+    body { display: flex; align-items: center; justify-content: center; }
+    /* The largest 16:9 box that fits, so no page or iframe size crops the game */
+    #frame { position: relative; width: min(100vw, 177.778vh); height: min(100vh, 56.25vw); }
+    #canvas { display: block; width: 100%; height: 100%; outline: none; }
+    #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #1F7A9C; color: #FFF8E8; }
+    #loading h1 { margin: 0; font-size: 40px; }
+    #track { width: 280px; height: 14px; border-radius: 7px; background: #1E3A4C; overflow: hidden; }
+    #bar { width: 0; height: 100%; background: #F6C744; }
+    #message { padding: 0 24px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div id="frame">
+    <canvas id="canvas" tabindex="0"></canvas>
+    <div id="loading">
+      <h1>밀물 전에</h1>
+      <div id="track"><div id="bar"></div></div>
+      <div id="message">모래를 나르는 중...</div>
+    </div>
+  </div>
+  <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+  <script>
+    var canvas = document.getElementById("canvas");
+    var message = document.getElementById("message");
+    // Space presses the sand; it must not scroll the page around the game
+    window.addEventListener("keydown", function (e) { if (e.code === "Space") e.preventDefault(); });
+    canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+    createUnityInstance(canvas, {
+      dataUrl: "Build/{{{ DATA_FILENAME }}}",
+      frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+      codeUrl: "Build/{{{ CODE_FILENAME }}}",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      // High-density screens would draw up to four times the pixels
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5)
+    }, function (progress) {
+      document.getElementById("bar").style.width = 100 * progress + "%";
+    }).then(function () {
+      document.getElementById("loading").remove();
+      canvas.focus();
+    }).catch(function (error) {
+      message.textContent = "게임을 불러오지 못했어요. 새로고침해 주세요. (" + error + ")";
+    });
+  </script>
+</body>
+</html>

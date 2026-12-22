@@ -89,7 +89,7 @@ namespace BeforeTheTide.UI
 
             var water = GameObject.CreatePrimitive(PrimitiveType.Plane);
             water.name = "TitleOcean";
-            var col = water.GetComponent<Collider>();
+            var col = water.GetComponent<MeshCollider>();   // naming the type keeps it in stripped web builds
             if (col != null) Destroy(col);
             water.transform.SetParent(DioramaRoot, false);
             water.transform.localPosition = new Vector3(0f, -0.18f, -1.0f);

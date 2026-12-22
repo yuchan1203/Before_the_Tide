@@ -16,6 +16,9 @@ namespace BeforeTheTide.Visuals
         public static readonly Color WhiteCream = Hex("#FFF8E8");
         public static readonly Color WindowGlow = Hex("#FFE07D");
 
+        // CreatePrimitive adds these itself; unless code names them, web builds strip them and log an error per part
+        private static readonly System.Type[] PrimitiveColliders = { typeof(BoxCollider), typeof(SphereCollider), typeof(CapsuleCollider), typeof(MeshCollider) };
+
         public static Color Hex(string hex)
         {
             if (ColorUtility.TryParseHtmlString(hex, out Color c)) return c;
