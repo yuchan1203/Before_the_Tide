@@ -75,7 +75,7 @@ namespace BeforeTheTide.Core
         public bool IsReady { get; private set; }
         public SettlementSummary LastSettlement { get; private set; }
         public string SaveStatusText => _saveCoordinator.StatusText;
-        public float TimeSpeed { get; private set; } = 1f;
+        public float TimeSpeed => _timeController.TimeSpeed;
         public int StructuresCollapsedThisWave => _feedback != null ? _feedback.StructuresCollapsedThisWave : 0;
 
         public event Action OnInitialized;
@@ -88,11 +88,12 @@ namespace BeforeTheTide.Core
         public event Action OnToolChanged;
 
         private readonly GameSaveCoordinator _saveCoordinator = new GameSaveCoordinator();
+        private readonly GameTimeController _timeController = new GameTimeController();
         private RunSetupService _runSetup;
         private GameFeedbackCoordinator _feedback;
         private ToolInputRouter _inputRouter;
-        private float _hitstopTimer;
-        private float _hitstopScale = 0.08f;
+
+        private bool IsRunBlocked => Run.IsPaused || Run.IsSettling || Run.IsInShop || Run.IsEndingShown;
 
         private void Awake()
         {
@@ -118,23 +119,10 @@ namespace BeforeTheTide.Core
             await _saveCoordinator.LoadInitialAsync(State);
             State.EnsureStarterUpgrades(Database.Balance.StarterUpgradeIds);
 
-            if (AudioManager != null)
-            {
-                AudioManager.SetCatalog(VisualCatalog);
-                AudioManager.UnlockAndStartAmbience();
-                AudioManager.SetVolumes(State.MusicVolume, State.SfxVolume);
-            }
-
-            InitializeSystems();
-            InitializeSceneViews();
-            _runSetup = new RunSetupService(this);
-
-            _inputRouter = new ToolInputRouter(
-                this,
-                (idx, text, col) => OnFloatingText?.Invoke(idx, text, col),
-                () => OnToolChanged?.Invoke());
-
-            _feedback = new GameFeedbackCoordinator(
+            GameBootstrapper.ConfigureAudio(this);
+            ApplyRuntimeSystems(GameBootstrapper.CreateAndInitializeSystems(this));
+            GameBootstrapper.InitializeSceneViews(this);
+            ApplyCoordinators(GameBootstrapper.CreateAndBindCoordinators(
                 this,
                 (idx, text, col) => OnFloatingText?.Invoke(idx, text, col),
                 tip => OnTipRequested?.Invoke(tip),
@@ -142,17 +130,8 @@ namespace BeforeTheTide.Core
                 HandleCoreCastleCollapsed,
                 () => FinishRunAndSettle(true),
                 TriggerTimeEffect,
-                () => _ = SaveGameAsync());
-
-            GridInput.Initialize(
-                Grid,
-                CameraRig.Camera,
-                IsCurrentToolDraggable,
-                IsCurrentToolRepeatable,
-                () => Run.IsPaused || Run.IsSettling || Run.IsInShop || Run.IsEndingShown);
-
-            _inputRouter.BindInputEvents();
-            _feedback.BindAll();
+                () => _ = SaveGameAsync(),
+                () => IsRunBlocked));
 
             if (HudController != null)
                 HudController.Initialize(this);
@@ -165,45 +144,26 @@ namespace BeforeTheTide.Core
                 OnTipRequested?.Invoke(SessionContext.StatusNotice);
         }
 
-        private void InitializeSystems()
+        private void ApplyRuntimeSystems(GameRuntimeSystems systems)
         {
-            Grid = new BeachGrid(Database.Balance);
-            Wallet = new Wallet();
-            Fever = new FeverSystem();
-            Fever.Configure(Database.Balance.FeverChargeMax, Database.Balance.FeverDurationSec, Database.Balance.FeverMultiplier);
-
-            Harvester = new ClickHarvester(Database, State, Run, Wallet, Grid);
-            Damage = new DamageSystem(Database, Grid);
-            Repair = new RepairSystem(Database, Grid, Wallet);
-            Shells = new ShellDrops(Database, State, Grid, Wallet);
-            ActiveSkills = new ActiveSkillSystem(Database, State, Grid, Repair);
-            Damage.GetExternalDamageMultiplier = () => ActiveSkills.GetGlobalDamageMultiplier();
-
-            HelperSystem.Initialize(Database, State, Run, Wallet, Repair, () => Fever.CurrentMultiplier);
-            Build = new BuildSystem(Database, State, Run, Grid, Wallet, () => HelperSystem.GetCount("grandma"));
-            AppealSystem.Initialize(Database, State, Run, Grid, Wallet, () => Fever.CurrentMultiplier);
-            Settlement = new SettlementSystem(Database, State, Run, Grid, Wallet, AppealSystem, () => HelperSystem.GetTotalCount());
-            Shop = new UpgradeShopSystem(Database, State);
+            Grid = systems.Grid;
+            Wallet = systems.Wallet;
+            Fever = systems.Fever;
+            Harvester = systems.Harvester;
+            Build = systems.Build;
+            Repair = systems.Repair;
+            Damage = systems.Damage;
+            Shells = systems.Shells;
+            ActiveSkills = systems.ActiveSkills;
+            Settlement = systems.Settlement;
+            Shop = systems.Shop;
         }
 
-        private void InitializeSceneViews()
+        private void ApplyCoordinators(GameCoordinators coordinators)
         {
-            TerrainBuilder.Initialize(Grid, ToonSandMaterial);
-            CameraRig.Initialize(Grid, Database.Balance);
-            TideClock.Initialize(Database);
-            TideClock.IsWaveActive = () => WaveDirector != null && WaveDirector.Phase != WavePhase.Idle;
-            WaveDirector.Initialize(Database, Grid, TideClock, Damage, State);
-            WaveDirector.SetActiveSkills(ActiveSkills);
-            ActiveSkills.OnTryBreakActiveWave = () => WaveDirector.ApplyMidWaveBreaker();
-            WaterRenderer.SetWaveDirector(WaveDirector);
-            WaterRenderer.Initialize(Grid, TideClock, OceanTransform, LandWaterFilter, OceanWaterMaterial, LandWaterMaterial);
-            StructureViews.SetCamera(CameraRig.Camera);
-            StructureViews.Initialize(Grid, ToonSandMaterial, StructuresRoot, ShellDropsRoot, PropsRoot, VisualCatalog);
-            PlacementPreview.Initialize(Grid);
-            AgentViews.Initialize(Database, Grid, HelperSystem, AppealSystem, ToonSandMaterial, AgentsRoot);
-            if (VfxManager != null) VfxManager.Initialize(VisualCatalog);
-            if (EnvironmentManager != null) EnvironmentManager.Initialize(VisualCatalog, Grid, EnvironmentRoot);
-            SkyController.Initialize(SunLight, CameraRig.Camera);
+            _runSetup = coordinators.RunSetup;
+            _inputRouter = coordinators.InputRouter;
+            _feedback = coordinators.Feedback;
         }
 
         private void HandleCoreCastleCollapsed(int idx)
@@ -218,23 +178,17 @@ namespace BeforeTheTide.Core
 
         public void StartRun()
         {
-            _hitstopTimer = 0f;
-            string startTip = _runSetup.PrepareAndStartNewRun();
-            Time.timeScale = TimeSpeed;
-
-            OnNewRunStarted?.Invoke();
-            OnToolChanged?.Invoke();
-
-            if (!string.IsNullOrEmpty(startTip))
-                OnTipRequested?.Invoke(startTip);
+            CompleteRunStart(_runSetup.PrepareAndStartNewRun());
         }
 
         public void ContinueExpeditionNextStage()
         {
-            _hitstopTimer = 0f;
-            string startTip = _runSetup.ContinueToNextStage();
-            Time.timeScale = TimeSpeed;
+            CompleteRunStart(_runSetup.ContinueToNextStage());
+        }
 
+        private void CompleteRunStart(string startTip)
+        {
+            _timeController.ResetForRun();
             OnNewRunStarted?.Invoke();
             OnToolChanged?.Invoke();
 
@@ -255,23 +209,23 @@ namespace BeforeTheTide.Core
             StartRun();
         }
 
-        public void OpenSkillTree()
-        {
-            ReturnToSkillTree();
-        }
+        public void OpenSkillTree() => ReturnToSkillTree();
 
-        public void ReturnToSkillTree()
+        public void ReturnToSkillTree() => TransitionToScene("SkillTreeScene");
+
+        public void ReturnToTitle() => TransitionToScene("TitleScene");
+
+        private void TransitionToScene(string sceneName)
         {
-            Time.timeScale = 1f;
+            _timeController.ResetForSceneExit();
             SessionContext.InitialSaveData = State.ToSaveData();
             _ = SaveGameAsync();
-            SceneManager.LoadScene("SkillTreeScene");
+            SceneManager.LoadScene(sceneName);
         }
 
         public void CallWaveEarly()
         {
-            if (!State.IsCallWaveUnlocked) return;
-            if (Run.IsPaused || Run.IsSettling || Run.IsInShop || Run.IsEndingShown) return;
+            if (!State.IsCallWaveUnlocked || IsRunBlocked) return;
             if (WaveDirector.Phase != WavePhase.Idle || TideClock.HighTideTriggered) return;
             if (State.IsFeverUnlocked) Fever.AddCharge(20f);
             AudioManager?.PlayConfirm();
@@ -281,13 +235,13 @@ namespace BeforeTheTide.Core
 
         public bool TryUseRapidTamp()
         {
-            if (Run.IsPaused || Run.IsSettling || Run.IsInShop || Run.IsEndingShown) return false;
+            if (IsRunBlocked) return false;
             return ActiveSkills != null && ActiveSkills.TryUseRapidTamp();
         }
 
         public bool TryUseWaveBreaker()
         {
-            if (Run.IsPaused || Run.IsSettling || Run.IsInShop || Run.IsEndingShown) return false;
+            if (IsRunBlocked) return false;
             return ActiveSkills != null && ActiveSkills.TryUseWaveBreaker();
         }
 
@@ -332,27 +286,9 @@ namespace BeforeTheTide.Core
         public bool IsCurrentToolRepeatable() => _inputRouter != null && _inputRouter.IsCurrentToolRepeatable();
         public bool TryBuyEquipmentTool(string toolId) => _inputRouter != null && _inputRouter.TryBuyEquipmentTool(toolId);
 
-        public void TriggerTimeEffect(float durationSec, float scale)
-        {
-            if (Run == null || Run.IsPaused || Run.IsSettling || Run.IsInShop) return;
-            _hitstopTimer = Mathf.Max(_hitstopTimer, durationSec);
-            _hitstopScale = Mathf.Clamp(scale, 0.05f, 1f);
-            Time.timeScale = _hitstopScale;
-        }
-
-        public void SetPaused(bool paused)
-        {
-            Run.IsPaused = paused;
-            if (paused) _hitstopTimer = 0f;
-            TideClock.IsPaused = paused || Run.IsSettling || Run.IsInShop;
-            Time.timeScale = paused ? 0f : TimeSpeed;
-        }
-
-        public void SetTimeSpeed(float speed)
-        {
-            TimeSpeed = Mathf.Clamp(speed, 1f, 20f);
-            if (!Run.IsPaused) Time.timeScale = TimeSpeed;
-        }
+        public void TriggerTimeEffect(float durationSec, float scale) => _timeController.TriggerTimeEffect(durationSec, scale, Run);
+        public void SetPaused(bool paused) => _timeController.SetPaused(paused, Run, TideClock);
+        public void SetTimeSpeed(float speed) => _timeController.SetTimeSpeed(speed, Run);
 
         public void DebugUnlockAllForTest()
         {
@@ -361,14 +297,6 @@ namespace BeforeTheTide.Core
         }
 
         public Awaitable SaveGameAsync() => _saveCoordinator.SaveAsync(State);
-
-        public void ReturnToTitle()
-        {
-            Time.timeScale = 1f;
-            SessionContext.InitialSaveData = State.ToSaveData();
-            _ = SaveGameAsync();
-            SceneManager.LoadScene("TitleScene");
-        }
 
         public void ResetSaveCompletely()
         {
@@ -381,13 +309,7 @@ namespace BeforeTheTide.Core
         {
             if (!IsReady) return;
 
-            if (_hitstopTimer > 0f && !Run.IsPaused && !Run.IsSettling && !Run.IsInShop)
-            {
-                _hitstopTimer -= Time.unscaledDeltaTime;
-                Time.timeScale = _hitstopScale;
-                if (_hitstopTimer <= 0f)
-                    Time.timeScale = TimeSpeed;
-            }
+            _timeController.Tick(Time.unscaledDeltaTime, Run);
 
             if (!Run.IsPaused && !Run.IsSettling && !Run.IsInShop)
             {

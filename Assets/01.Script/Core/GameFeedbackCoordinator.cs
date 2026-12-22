@@ -8,11 +8,12 @@ namespace BeforeTheTide.Core
 {
     /// <summary>
     /// Connects gameplay system events to audio, VFX, camera shake, hitstop,
-    /// floating texts, tips, and wave-completion bookkeeping.
+    /// floating texts, and tips.
     /// </summary>
     public class GameFeedbackCoordinator
     {
         private readonly GameManager _gm;
+        private readonly RunRewardEvaluator _rewards;
         private readonly Action<int, string, Color> _emitFloatingText;
         private readonly Action<string> _emitTip;
         private readonly Action _emitToolChanged;
@@ -21,10 +22,7 @@ namespace BeforeTheTide.Core
         private readonly Action<float, float> _triggerTimeEffect;
         private readonly Action _triggerSave;
 
-        private static readonly int[] DirX = { 1, -1, 0, 0 };
-        private static readonly int[] DirY = { 0, 0, 1, -1 };
-
-        public int StructuresCollapsedThisWave { get; private set; }
+        public int StructuresCollapsedThisWave => _rewards.StructuresCollapsedThisWave;
 
         public GameFeedbackCoordinator(
             GameManager gm,
@@ -37,6 +35,7 @@ namespace BeforeTheTide.Core
             Action triggerSave)
         {
             _gm = gm;
+            _rewards = new RunRewardEvaluator(gm);
             _emitFloatingText = emitFloatingText;
             _emitTip = emitTip;
             _emitToolChanged = emitToolChanged;
@@ -45,6 +44,9 @@ namespace BeforeTheTide.Core
             _triggerTimeEffect = triggerTimeEffect;
             _triggerSave = triggerSave;
         }
+
+        public static int FindNearMissCell(BeachGrid grid, FloodSolver solver, float nearMissCm)
+            => RunRewardEvaluator.FindNearMissCell(grid, solver, nearMissCm);
 
         public void BindAll()
         {
@@ -108,19 +110,7 @@ namespace BeforeTheTide.Core
 
         private void HandleHarvested(int idx, ResourceKind kind, double amt)
         {
-            var state = _gm.State;
-            var fever = _gm.Fever;
-            var wallet = _gm.Wallet;
-            var run = _gm.Run;
-
-            float bonus = (state.IsFeverUnlocked && fever.IsActive) ? fever.MultiplierWhenActive - 1f : 0f;
-            if (bonus > 0f)
-            {
-                if (kind == ResourceKind.Sand) wallet.AddSand(amt * bonus, false);
-                else wallet.AddWater(amt * bonus, false);
-            }
-            double shown = amt * (1f + bonus);
-            if (state.IsFeverUnlocked) fever.AddCharge(5f);
+            _rewards.ApplyHarvestBonusAndProgress(kind, amt, out double shown, out bool moundNewlyRevealed);
 
             Vector3 wp = _gm.Grid.CellToWorldTop(idx % _gm.Grid.Width, idx / _gm.Grid.Width);
             if (kind == ResourceKind.Sand)
@@ -128,9 +118,8 @@ namespace BeforeTheTide.Core
                 _gm.AudioManager?.PlayDig();
                 _gm.VfxManager?.PlaySandDig(wp);
                 _emitFloatingText?.Invoke(idx, $"+{NumberFormat.Format(shown)} 모래", new Color(0.98f, 0.85f, 0.45f));
-                if (!run.MoundRevealedThisRun && wallet.Sand >= 5.0)
+                if (moundNewlyRevealed)
                 {
-                    run.MoundRevealedThisRun = true;
                     _emitToolChanged?.Invoke();
                     _emitTip?.Invoke("모래 5개 달성! 하단 [모래 더미]로 본성 앞을 막아 보세요!");
                 }
@@ -145,11 +134,10 @@ namespace BeforeTheTide.Core
 
         private void HandleBuilt(int idx, string id, int lv)
         {
-            _gm.Harvester?.ClearDigCount(idx);
             var def = _gm.Database.GetBuilding(id);
+            _rewards.ApplyBuildEffects(idx, id, def, out int trenchSandReward);
+
             Vector3 wp = _gm.Grid.CellToWorldTop(idx % _gm.Grid.Width, idx / _gm.Grid.Width);
-            if (_gm.State.IsFeverUnlocked)
-                _gm.Fever.AddCharge(id == "tower" || id == "sand_gate" || id == "seawall" ? 10f : 6f);
             if (id == "tower" || id == "seawall" || id == "sand_gate" || id == "lighthouse")
                 _gm.AudioManager?.PlayHeavyBuild();
             else
@@ -164,7 +152,7 @@ namespace BeforeTheTide.Core
             else
             {
                 string label = id == "trench"
-                    ? $"도랑 +{Mathf.RoundToInt((float)(def.DigSandReward + _gm.State.GetUpgradeLevel("deep_trench") * 4))}"
+                    ? $"도랑 +{trenchSandReward}"
                     : $"{def?.DisplayName ?? id}!";
                 _emitFloatingText?.Invoke(idx, label, new Color(1f, 0.96f, 0.72f));
             }
@@ -181,17 +169,17 @@ namespace BeforeTheTide.Core
 
             _gm.Shells.OnShellPicked += (idx, amt, combo) =>
             {
+                _rewards.ApplyShellPickupEffects();
                 _gm.AudioManager?.PlayShell(combo);
-                if (_gm.State.IsFeverUnlocked) _gm.Fever.AddCharge(8f);
                 _gm.VfxManager?.PlaySparkle(_gm.Grid.CellToWorldTop(idx % _gm.Grid.Width, idx / _gm.Grid.Width), 10);
                 _emitFloatingText?.Invoke(idx, $"+{amt} 조개", new Color(0.98f, 0.82f, 0.26f));
             };
 
             _gm.Shells.OnBottlePicked += (idx, glass, bonusShells) =>
             {
+                _rewards.ApplyBottlePickupEffects();
                 _gm.AudioManager?.PlayGlass();
                 _gm.AudioManager?.PlayConfirm();
-                if (_gm.State.IsFeverUnlocked) _gm.Fever.AddCharge(18f);
                 _gm.VfxManager?.PlaySparkle(_gm.Grid.CellToWorldTop(idx % _gm.Grid.Width, idx / _gm.Grid.Width), 20);
                 _emitFloatingText?.Invoke(idx, $"표류병! 유리 +{glass}", new Color(0.48f, 0.94f, 1.0f));
                 _emitTip?.Invoke($"표류 유리병! 바다유리 +{glass}, 조개 +{bonusShells}!");
@@ -201,7 +189,7 @@ namespace BeforeTheTide.Core
 
             _gm.Damage.OnStructureCollapsed += (idx, oldId) =>
             {
-                StructuresCollapsedThisWave++;
+                _rewards.RecordStructureCollapsed();
                 _gm.AudioManager?.PlayCollapse();
                 _gm.VfxManager?.PlayCollapseDust(_gm.Grid.CellToWorldCenter(idx % _gm.Grid.Width, idx / _gm.Grid.Width));
                 _emitFloatingText?.Invoke(idx, "무너짐!", new Color(0.95f, 0.38f, 0.30f));
@@ -231,7 +219,7 @@ namespace BeforeTheTide.Core
 
         private void HandleWaveSurgeStarted(WaveSpec spec)
         {
-            StructuresCollapsedThisWave = 0;
+            _rewards.ResetWaveCollapseCount();
             bool big = spec.IsBigWave || spec.IsHighTideWave || spec.IsGreatTide || spec.IsBossWave;
             _gm.AudioManager?.PlayWaveCrash(big);
             _gm.CameraRig.TriggerShake(big ? 0.24f : 0.10f, big ? 0.55f : 0.30f);
@@ -260,20 +248,20 @@ namespace BeforeTheTide.Core
 
         private void HandleWaveImpactCompleted(WaveSpec spec, bool isFinal)
         {
-            var run = _gm.Run;
-            run.TutorialFirstWaveDone = true;
-            if (run.CoreCollapsedThisRun) return;
-            run.WavesClearedThisRun = Mathf.Min(_gm.TideClock.TotalWaves, run.WavesClearedThisRun + 1);
+            var outcome = _rewards.ApplyWaveImpactRewards(spec, isFinal);
+            if (outcome.Skipped) return;
 
-            _gm.AppealSystem.DefenseStreak = StructuresCollapsedThisWave == 0
-                ? Mathf.Min(10, _gm.AppealSystem.DefenseStreak + 1)
-                : 0;
-            _gm.AppealSystem.MarkDirty();
+            _emitTip?.Invoke(BuildWaveSummaryTip(spec, isFinal, outcome));
+            EmitClimaxFeedback(outcome);
+        }
 
+        private string BuildWaveSummaryTip(WaveSpec spec, bool isFinal, WaveImpactRewardResult outcome)
+        {
             var wd = _gm.WaveDirector;
             int h = Mathf.RoundToInt(spec.HeightCm);
-            int collapsed = StructuresCollapsedThisWave;
+            int collapsed = outcome.CollapsedCount;
             string msg;
+
             if (collapsed == 0)
             {
                 if (wd.LastWaveStoppedByHeight)
@@ -294,104 +282,36 @@ namespace BeforeTheTide.Core
             }
 
             if (!isFinal)
+                msg = $"{msg} | 보급 +{outcome.SandBonus:0}모래 +{outcome.WaterBonus:0}물";
+
+            if (outcome.ShellsDropped > 0 && !isFinal)
             {
-                double stageMult = 1.0 + 0.15 * Mathf.Max(0, _gm.State.CurrentStage - 1);
-                double sandBonus = Math.Round(_gm.Database.Balance.WaveClearSandBonus * stageMult);
-                double waterBonus = Math.Round(_gm.Database.Balance.WaveClearWaterBonus * stageMult);
-                if (sandBonus > 0) _gm.Wallet.AddSand(sandBonus, false);
-                if (waterBonus > 0 && _gm.State.IsWaterUnlocked) _gm.Wallet.AddWater(waterBonus, false);
-                msg = $"{msg} | 보급 +{sandBonus:0}모래 +{waterBonus:0}물";
+                string earlyTag = spec.IsEarlyCalled ? " 조기+50%" : "";
+                msg = $"{msg} | 조개 {outcome.ShellsDropped}개{earlyTag}";
             }
 
-            if (_gm.State.AreShellsUnlocked)
-            {
-                float bonusMult = spec.IsEarlyCalled ? (1f + _gm.Database.Balance.EarlyWaveShellBonus) : 1f;
-                int dropped = _gm.Shells.SpawnFromWave(wd.Solver, spec.Volume, bonusMult);
-                if (dropped > 0 && !isFinal)
-                {
-                    string earlyTag = spec.IsEarlyCalled ? " 조기+50%" : "";
-                    msg = $"{msg} | 조개 {dropped}개{earlyTag}";
-                }
-            }
-            _emitTip?.Invoke(msg);
-
-            EvaluateClimaxDefenseFeedback(wd.Solver);
+            return msg;
         }
 
-        private void EvaluateClimaxDefenseFeedback(FloodSolver solver)
+        private void EmitClimaxFeedback(WaveImpactRewardResult outcome)
         {
-            if (solver == null || solver.FloodedCount <= 0) return;
+            if (!outcome.HasClimaxResult) return;
 
-            var bal = _gm.Database.Balance;
-            int coreIdx = _gm.Grid.Index(bal.CoreCastleX, bal.CoreCastleY);
-            ref Cell coreCell = ref _gm.Grid.Cells[coreIdx];
-
-            int nearIdx = FindNearMissCell(_gm.Grid, solver, bal.NearMissCm);
-            bool coreCritical = coreCell.IsStandingStructure && coreCell.MaxHp > 0f && coreCell.Hp <= coreCell.MaxHp * 0.25f;
-            bool isNearMiss = nearIdx >= 0 || coreCritical;
-            bool isPerfect = StructuresCollapsedThisWave == 0;
-
-            if (isNearMiss)
+            if (outcome.IsNearMiss)
             {
-                int bonusShells = bal.NearMissShellPerStage * Mathf.Max(1, _gm.State.CurrentStage);
-                _gm.Wallet.AddShells(bonusShells, true);
-                int showIdx = nearIdx >= 0 ? nearIdx : coreIdx;
-                string label = isPerfect
-                    ? $"아슬아슬 완벽 방어! +{bonusShells} 조개"
-                    : $"아슬아슬! +{bonusShells} 조개";
-                _emitFloatingText?.Invoke(showIdx, label, new Color(1f, 0.88f, 0.25f));
-                _gm.VfxManager?.PlaySparkle(_gm.Grid.CellToWorldTop(showIdx % _gm.Grid.Width, showIdx / _gm.Grid.Width), 16);
+                string label = outcome.IsPerfect
+                    ? $"아슬아슬 완벽 방어! +{outcome.NearMissBonusShells} 조개"
+                    : $"아슬아슬! +{outcome.NearMissBonusShells} 조개";
+                _emitFloatingText?.Invoke(outcome.ClimaxCellIdx, label, new Color(1f, 0.88f, 0.25f));
+                _gm.VfxManager?.PlaySparkle(
+                    _gm.Grid.CellToWorldTop(outcome.ClimaxCellIdx % _gm.Grid.Width, outcome.ClimaxCellIdx / _gm.Grid.Width),
+                    16);
                 _gm.AudioManager?.PlayConfirm();
-                if (_gm.State.IsFeverUnlocked) _gm.Fever.AddCharge(15f);
             }
-            else if (isPerfect)
+            else if (outcome.IsPerfect)
             {
-                _emitFloatingText?.Invoke(coreIdx, $"완벽 방어! x{_gm.AppealSystem.DefenseStreak}", new Color(0.45f, 0.95f, 0.55f));
-                if (_gm.State.IsFeverUnlocked) _gm.Fever.AddCharge(8f);
+                _emitFloatingText?.Invoke(outcome.ClimaxCellIdx, $"완벽 방어! x{outcome.DefenseStreak}", new Color(0.45f, 0.95f, 0.55f));
             }
-        }
-
-        public static int FindNearMissCell(BeachGrid grid, FloodSolver solver, float nearMissCm)
-        {
-            if (grid == null || solver == null || solver.FloodedCount <= 0 || nearMissCm < 0f)
-                return -1;
-
-            int bestIdx = -1;
-            float bestMargin = float.MaxValue;
-            float level = solver.FinalLevelCm;
-
-            for (int i = 0; i < grid.CellCount; i++)
-            {
-                ref Cell c = ref grid.Cells[i];
-                if (!c.IsStandingStructure) continue;
-
-                float margin = c.EffectiveHeightCm - level;
-                if (margin < 0f || margin > nearMissCm) continue;
-
-                bool touches = solver.IsFlooded[i];
-                if (!touches)
-                {
-                    for (int d = 0; d < 4; d++)
-                    {
-                        int nx = c.X + DirX[d];
-                        int ny = c.Y + DirY[d];
-                        if (!grid.InBounds(nx, ny)) continue;
-                        if (solver.IsFlooded[grid.Index(nx, ny)])
-                        {
-                            touches = true;
-                            break;
-                        }
-                    }
-                }
-
-                if (touches && margin < bestMargin)
-                {
-                    bestMargin = margin;
-                    bestIdx = i;
-                }
-            }
-
-            return bestIdx;
         }
     }
 }

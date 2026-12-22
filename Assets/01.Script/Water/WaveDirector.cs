@@ -16,6 +16,10 @@ namespace BeforeTheTide.Water
 
     public class WaveDirector : MonoBehaviour
     {
+        private const float PreviewRefreshIntervalSec = 0.15f;
+        private const float LiveDamageTickIntervalSec = 0.25f;
+        private const float FinalFlattenDurationSec = 1.4f;
+
         public WavePhase Phase { get; private set; } = WavePhase.Idle;
         public WaveSpec CurrentWave { get; private set; }
         public FloodSolver Solver { get; private set; }
@@ -42,6 +46,7 @@ namespace BeforeTheTide.Water
         private GameState _state;
         private ActiveSkillSystem _activeSkills;
         private WaterDrainageSystem _drainage;
+        private WaveFloodApplier _floodApplier;
 
         private float _phaseTimer;
         private bool _flattening;
@@ -53,9 +58,6 @@ namespace BeforeTheTide.Water
         private float _surgeResolveTimer;
         private float _liveDamageTimer;
         private float _liveDamageAccum;
-
-        private static readonly int[] AdjX = { 1, -1, 0, 0 };
-        private static readonly int[] AdjY = { 0, 0, 1, -1 };
 
         public void Initialize(
             GameDesignDatabase db,
@@ -72,6 +74,7 @@ namespace BeforeTheTide.Water
             Solver = new FloodSolver(grid.CellCount);
             _revealedMask = new bool[grid.CellCount];
             _drainage = new WaterDrainageSystem(db, grid, clock, state);
+            _floodApplier = new WaveFloodApplier(grid, Solver);
 
             _clock.OnWavePreviewStart += BeginWavePreview;
             _grid.OnCellChanged += HandleGridChanged;
@@ -85,13 +88,9 @@ namespace BeforeTheTide.Water
         private void OnDestroy()
         {
             if (_clock != null)
-            {
                 _clock.OnWavePreviewStart -= BeginWavePreview;
-            }
             if (_grid != null)
-            {
                 _grid.OnCellChanged -= HandleGridChanged;
-            }
         }
 
         private void HandleGridChanged(int idx)
@@ -104,29 +103,21 @@ namespace BeforeTheTide.Water
 
         public void ResetState()
         {
-            Phase = WavePhase.Idle;
             _phaseTimer = 0f;
-            PreviewProgress01 = 0f;
-            SurgeProgress01 = 0f;
             MaxFloodedRow = 0;
-            PreviewWeakSpotIndex = -1;
             LastFrontDefenseCm = 0f;
             LastWaveStoppedByVolume = false;
             LastWaveStoppedByHeight = false;
             LastOvertoppedCount = 0;
-            _previewDirty = false;
-            _previewRefreshTimer = 0f;
-            _surgeGridDirty = false;
-            _surgeResolveTimer = 0f;
-            _liveDamageTimer = 0.25f;
-            _liveDamageAccum = 0f;
-            if (_revealedMask != null) Array.Clear(_revealedMask, 0, _revealedMask.Length);
-            _flattening = false;
-            _flattenTimer = 0f;
-            _grid?.ClearWavePreview();
+            ResetTransientPhaseState();
         }
 
         public void AbortCurrentWave()
+        {
+            ResetTransientPhaseState();
+        }
+
+        private void ResetTransientPhaseState()
         {
             Phase = WavePhase.Idle;
             _flattening = false;
@@ -138,7 +129,7 @@ namespace BeforeTheTide.Water
             _previewRefreshTimer = 0f;
             _surgeGridDirty = false;
             _surgeResolveTimer = 0f;
-            _liveDamageTimer = 0.25f;
+            _liveDamageTimer = LiveDamageTickIntervalSec;
             _liveDamageAccum = 0f;
             if (_revealedMask != null) Array.Clear(_revealedMask, 0, _revealedMask.Length);
             _grid?.ClearWavePreview();
@@ -182,54 +173,19 @@ namespace BeforeTheTide.Water
             PreviewProgress01 = 0f;
             SurgeProgress01 = 0f;
             _previewDirty = false;
-            _previewRefreshTimer = 0.15f;
+            _previewRefreshTimer = PreviewRefreshIntervalSec;
 
             SolveAndApplyPreview(spec);
         }
 
         public static int FindWeakSpotCell(BeachGrid grid, FloodSolver solver)
-        {
-            if (grid == null || solver == null) return -1;
-            int bestIdx = -1;
-            float bestEff = float.MaxValue;
-            int bestY = int.MaxValue;
-            for (int i = 0; i < solver.FloodedCount; i++)
-            {
-                int idx = solver.FloodedOrder[i];
-                ref Cell c = ref grid.Cells[idx];
-                if (!c.IsStandingStructure) continue;
-                float eff = c.EffectiveHeightCm;
-                if (solver.FinalLevelCm <= eff) continue;
-                if (eff < bestEff - 0.001f || (Mathf.Abs(eff - bestEff) <= 0.001f && c.Y < bestY))
-                {
-                    bestEff = eff;
-                    bestY = c.Y;
-                    bestIdx = idx;
-                }
-            }
-            return bestIdx;
-        }
+            => WaveFloodApplier.FindWeakSpotCell(grid, solver);
 
         private void SolveAndApplyPreview(WaveSpec spec)
         {
-            _grid.UpdateTideSubmersion(_clock.SeaLevelCm);
-            Solver.Solve(_grid, _clock.SeaLevelCm, spec.HeightCm, spec.Volume, true);
-
-            MaxFloodedRow = _grid.ActiveMinY;
-            _grid.ClearWavePreview();
-            for (int i = 0; i < Solver.FloodedCount; i++)
-            {
-                int idx = Solver.FloodedOrder[i];
-                int y = _grid.Cells[idx].Y;
-                if (y > MaxFloodedRow) MaxFloodedRow = y;
-                _grid.Cells[idx].PreviewFlooded = true;
-                if (Solver.IsEdge[idx])
-                    _grid.Cells[idx].PreviewEdge = true;
-            }
-            PreviewWeakSpotIndex = FindWeakSpotCell(_grid, Solver);
-            if (PreviewWeakSpotIndex >= 0)
-                _grid.Cells[PreviewWeakSpotIndex].PreviewWeakSpot = true;
-            _grid.IsTerrainDirty = true;
+            _floodApplier.ApplyPreview(_clock.SeaLevelCm, spec, out int maxFloodedRow, out int weakSpotIndex);
+            MaxFloodedRow = maxFloodedRow;
+            PreviewWeakSpotIndex = weakSpotIndex;
         }
 
         private void Update()
@@ -241,92 +197,17 @@ namespace BeforeTheTide.Water
 
             if (_flattening)
             {
-                _flattenTimer -= dt;
-                float t = Mathf.Clamp01(1f - _flattenTimer / 1.4f);
-                for (int i = 0; i < _grid.CellCount; i++)
-                {
-                    ref Cell cell = ref _grid.Cells[i];
-                    cell.Wetness = Mathf.Lerp(cell.Wetness, 1f, dt * 2.5f);
-                    if (t > 0.55f)
-                        cell.DisplayWaterDepthCm = Mathf.Lerp(cell.DisplayWaterDepthCm, 0f, dt * 3f);
-                }
-                _grid.IsTerrainDirty = true;
-                if (_flattenTimer <= 0f)
-                {
-                    _flattening = false;
-                    OnFinalFlattenComplete?.Invoke();
-                }
+                TickFlatten(dt);
                 return;
             }
 
             if (Phase == WavePhase.Preview)
             {
-                _previewRefreshTimer -= dt;
-                if (_previewDirty && _previewRefreshTimer <= 0f)
-                {
-                    _previewDirty = false;
-                    _previewRefreshTimer = 0.15f;
-                    SolveAndApplyPreview(CurrentWave);
-                }
-
-                _phaseTimer -= dt;
-                PreviewProgress01 = Mathf.Clamp01(1f - _phaseTimer / Mathf.Max(0.1f, _db.Balance.WavePreviewSec));
-                if (_phaseTimer <= 0f)
-                {
-                    _previewDirty = false;
-                    PreviewWeakSpotIndex = -1;
-                    _grid.ClearWavePreview();
-                    Phase = WavePhase.Surge;
-                    _phaseTimer = 0f;
-                    SurgeProgress01 = 0f;
-                    _surgeGridDirty = false;
-                    _surgeResolveTimer = _db.Balance.LiveResolveIntervalSec;
-                    _liveDamageTimer = 0.25f;
-                    _liveDamageAccum = 0f;
-                    if (_revealedMask != null) Array.Clear(_revealedMask, 0, _revealedMask.Length);
-                    RevealSurgeUpTo(_db.Balance.LiveSurgeStartRatio);
-                    OnWaveSurgeStarted?.Invoke(CurrentWave);
-                }
+                TickPreview(dt);
             }
             else if (Phase == WavePhase.Surge)
             {
-                _phaseTimer += dt;
-                float progress = Mathf.Clamp01(_phaseTimer / Mathf.Max(0.1f, _db.Balance.WaveSurgeSec));
-                SurgeProgress01 = progress;
-
-                _surgeResolveTimer -= dt;
-                if (_surgeGridDirty && _surgeResolveTimer <= 0f)
-                {
-                    _surgeGridDirty = false;
-                    _surgeResolveTimer = _db.Balance.LiveResolveIntervalSec;
-                    Solver.Solve(_grid, _clock.SeaLevelCm, CurrentWave.HeightCm, CurrentWave.Volume, true);
-                    MaxFloodedRow = _grid.ActiveMinY;
-                    for (int i = 0; i < Solver.FloodedCount; i++)
-                    {
-                        int y = _grid.Cells[Solver.FloodedOrder[i]].Y;
-                        if (y > MaxFloodedRow) MaxFloodedRow = y;
-                    }
-                }
-
-                float revealRatio = Mathf.Lerp(_db.Balance.LiveSurgeStartRatio, 1f, progress);
-                RevealSurgeUpTo(revealRatio);
-
-                _liveDamageAccum += dt;
-                _liveDamageTimer -= dt;
-                if (_liveDamageTimer <= 0f)
-                {
-                    float stepSec = _liveDamageAccum;
-                    _liveDamageAccum = 0f;
-                    _liveDamageTimer = 0.25f;
-                    float fraction = (stepSec / Mathf.Max(0.1f, _db.Balance.WaveSurgeSec)) * _db.Balance.LiveDamageScale;
-                    _damage.ApplyWaveImpactScaled(Solver, fraction, _revealedMask, false);
-                    if (Phase != WavePhase.Surge) return;
-                }
-
-                if (progress >= 1f)
-                {
-                    CommitWaveImpact();
-                }
+                if (!TickSurge(dt)) return;
             }
 
             // Drain standing water and apply standing-water erosion only outside live surge
@@ -337,19 +218,96 @@ namespace BeforeTheTide.Water
             }
         }
 
+        private void TickFlatten(float dt)
+        {
+            _flattenTimer -= dt;
+            float t = Mathf.Clamp01(1f - _flattenTimer / FinalFlattenDurationSec);
+            _floodApplier.ApplyFlattenStep(dt, t);
+            if (_flattenTimer <= 0f)
+            {
+                _flattening = false;
+                OnFinalFlattenComplete?.Invoke();
+            }
+        }
+
+        private void TickPreview(float dt)
+        {
+            _previewRefreshTimer -= dt;
+            if (_previewDirty && _previewRefreshTimer <= 0f)
+            {
+                _previewDirty = false;
+                _previewRefreshTimer = PreviewRefreshIntervalSec;
+                SolveAndApplyPreview(CurrentWave);
+            }
+
+            _phaseTimer -= dt;
+            PreviewProgress01 = Mathf.Clamp01(1f - _phaseTimer / Mathf.Max(0.1f, _db.Balance.WavePreviewSec));
+            if (_phaseTimer <= 0f)
+                BeginSurge();
+        }
+
+        private void BeginSurge()
+        {
+            _previewDirty = false;
+            PreviewWeakSpotIndex = -1;
+            _grid.ClearWavePreview();
+            Phase = WavePhase.Surge;
+            _phaseTimer = 0f;
+            SurgeProgress01 = 0f;
+            _surgeGridDirty = false;
+            _surgeResolveTimer = _db.Balance.LiveResolveIntervalSec;
+            _liveDamageTimer = LiveDamageTickIntervalSec;
+            _liveDamageAccum = 0f;
+            if (_revealedMask != null) Array.Clear(_revealedMask, 0, _revealedMask.Length);
+            RevealSurgeUpTo(_db.Balance.LiveSurgeStartRatio);
+            OnWaveSurgeStarted?.Invoke(CurrentWave);
+        }
+
+        private bool TickSurge(float dt)
+        {
+            _phaseTimer += dt;
+            float progress = Mathf.Clamp01(_phaseTimer / Mathf.Max(0.1f, _db.Balance.WaveSurgeSec));
+            SurgeProgress01 = progress;
+
+            _surgeResolveTimer -= dt;
+            if (_surgeGridDirty && _surgeResolveTimer <= 0f)
+                RefreshSurgeSolution();
+
+            float revealRatio = Mathf.Lerp(_db.Balance.LiveSurgeStartRatio, 1f, progress);
+            RevealSurgeUpTo(revealRatio);
+
+            _liveDamageAccum += dt;
+            _liveDamageTimer -= dt;
+            if (_liveDamageTimer <= 0f)
+            {
+                ApplyLiveSurgeDamageStep();
+                if (Phase != WavePhase.Surge) return false;
+            }
+
+            if (progress >= 1f)
+                CommitWaveImpact();
+            return true;
+        }
+
+        private void RefreshSurgeSolution()
+        {
+            _surgeGridDirty = false;
+            _surgeResolveTimer = _db.Balance.LiveResolveIntervalSec;
+            MaxFloodedRow = _floodApplier.ResolveLiveSurge(_clock.SeaLevelCm, CurrentWave);
+        }
+
+        private void ApplyLiveSurgeDamageStep()
+        {
+            float stepSec = _liveDamageAccum;
+            _liveDamageAccum = 0f;
+            _liveDamageTimer = LiveDamageTickIntervalSec;
+            float fraction = (stepSec / Mathf.Max(0.1f, _db.Balance.WaveSurgeSec)) * _db.Balance.LiveDamageScale;
+            _damage.ApplyWaveImpactScaled(Solver, fraction, _revealedMask, false);
+        }
+
         private void RevealSurgeUpTo(float revealRatio)
         {
-            int targetReveal = Mathf.RoundToInt(Solver.FloodedCount * Mathf.Clamp01(revealRatio));
-            for (int k = 0; k < targetReveal && k < Solver.FloodedCount; k++)
-            {
-                int idx = Solver.FloodedOrder[k];
-                if (_revealedMask != null) _revealedMask[idx] = true;
-                ref Cell cell = ref _grid.Cells[idx];
-                float d = Mathf.Max(1.5f, Solver.CellWaterDepthCm[idx]);
-                if (d > cell.DisplayWaterDepthCm) cell.DisplayWaterDepthCm = d;
-                cell.Wetness = 1f;
-            }
-            _grid.IsTerrainDirty = true;
+            _floodApplier.RevealSurgeUpTo(_revealedMask, revealRatio);
         }
 
         private void CommitWaveImpact()
@@ -360,24 +318,14 @@ namespace BeforeTheTide.Water
             _surgeGridDirty = false;
             _surgeResolveTimer = 0f;
 
-            for (int i = 0; i < Solver.FloodedCount; i++)
-            {
-                int idx = Solver.FloodedOrder[i];
-                ref Cell cell = ref _grid.Cells[idx];
-                float d = Solver.CellWaterDepthCm[idx];
-                float retain = cell.IsTrenchOrDrain ? 1.0f : 0.45f;
-                cell.WaterDepthCm = Mathf.Max(cell.WaterDepthCm, d * retain);
-                cell.DisplayWaterDepthCm = Mathf.Max(cell.DisplayWaterDepthCm, d);
-                cell.Wetness = 1f;
-            }
-            _grid.IsTerrainDirty = true;
+            _floodApplier.CommitFloodWater();
 
             float remFraction = _liveDamageAccum > 0.001f
                 ? (_liveDamageAccum / Mathf.Max(0.1f, _db.Balance.WaveSurgeSec)) * _db.Balance.LiveDamageScale
                 : 0f;
             _liveDamageAccum = 0f;
 
-            RecordWaveImpactSummary();
+            ApplyDefenseSummary(_floodApplier.EvaluateDefenseSummary());
             _damage.ApplyWaveImpactScaled(Solver, remFraction, _revealedMask, true);
             if (_revealedMask != null) Array.Clear(_revealedMask, 0, _revealedMask.Length);
             _activeSkills?.ClearWaveBreakerAfterImpact();
@@ -388,48 +336,16 @@ namespace BeforeTheTide.Water
             if (isFinal && !_flattening && _grid.Cells[_grid.Index(_db.Balance.CoreCastleX, _db.Balance.CoreCastleY)].HasStructure)
             {
                 _flattening = true;
-                _flattenTimer = 1.4f;
+                _flattenTimer = FinalFlattenDurationSec;
             }
         }
 
-        private void RecordWaveImpactSummary()
+        private void ApplyDefenseSummary(WaveDefenseSummary summary)
         {
-            LastWaveStoppedByVolume = Solver.StoppedByVolume;
-            LastWaveStoppedByHeight = Solver.StoppedByHeight;
-            LastOvertoppedCount = 0;
-
-            float minDefense = float.MaxValue;
-            for (int i = 0; i < Solver.FloodedCount; i++)
-            {
-                int idx = Solver.FloodedOrder[i];
-                ref Cell c = ref _grid.Cells[idx];
-                if (c.IsStandingStructure)
-                {
-                    float eff = c.EffectiveHeightCm;
-                    if (Solver.FinalLevelCm > eff)
-                        LastOvertoppedCount++;
-                    if (eff < minDefense)
-                        minDefense = eff;
-                }
-                if (Solver.IsEdge[idx])
-                {
-                    for (int d = 0; d < 4; d++)
-                    {
-                        int nx = c.X + AdjX[d];
-                        int ny = c.Y + AdjY[d];
-                        if (!_grid.InBounds(nx, ny)) continue;
-                        int nIdx = _grid.Index(nx, ny);
-                        if (Solver.IsFlooded[nIdx]) continue;
-                        ref Cell nc = ref _grid.Cells[nIdx];
-                        if (!nc.IsStandingStructure) continue;
-                        float eff = nc.EffectiveHeightCm;
-                        if (eff < minDefense)
-                            minDefense = eff;
-                    }
-                }
-            }
-
-            LastFrontDefenseCm = minDefense < float.MaxValue ? minDefense : 0f;
+            LastFrontDefenseCm = summary.FrontDefenseCm;
+            LastWaveStoppedByVolume = summary.StoppedByVolume;
+            LastWaveStoppedByHeight = summary.StoppedByHeight;
+            LastOvertoppedCount = summary.OvertoppedCount;
         }
     }
 }
