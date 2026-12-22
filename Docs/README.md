@@ -1,6 +1,6 @@
 # 밀물 전에 (Before the Tide) — 기획 문서 모음
 
-> 밀물이 오기 전에, 파도에 쓸려가지 않는 모래성을 쌓는 인크리멘탈 + 물길 디펜스 게임.
+> 사촌동생이 쌓은 모래성을 파도에서 지키는 인크리멘탈 게임. **지금 규칙은 [10_Cousin_Castle_Design.md](10_Cousin_Castle_Design.md)에 있다.** 01, 02, 03, 08과 rework/는 2026-12-22 이전 게임의 기록이다.
 > 원본: `모래성 인크리멘탈 게임 상세 기획서.md` (2026-12-21, @황유찬). 개발에 필요한 부분만 주제별로 나눠 옮겼습니다.
 > 모든 수치는 **첫 시작값**이며 밸런스 테스트에서 조정합니다.
 
@@ -17,10 +17,11 @@
 | [07_WebGL_Deploy_And_Schedule.md](07_WebGL_Deploy_And_Schedule.md) | 웹 빌드 설정, 웹 제약, 우선순위, 기술 위험 |
 | [08_Fun_Rework_Plan.md](08_Fun_Rework_Plan.md) | **재미 개편 설계 (우선 적용)** — D1~D13 결정, T01~T10 순서 |
 | [09_Design_And_Feel_Rules.md](09_Design_And_Feel_Rules.md) | **디자인과 게임 필 규칙 (화면·연출 작업에 우선 적용)** — 색 역할, 글자 크기, 연출 세기 |
+| [10_Cousin_Castle_Design.md](10_Cousin_Castle_Design.md) | **현재 게임 규칙 (최우선)** — 모래, 일꾼, 벽과 파도, 밸런스, 남은 일 |
 | [rework/PROGRESS.md](rework/PROGRESS.md) | 재미 개편 진행 표, 플레이 점검 A/B/C, 시작 프롬프트 |
 | [GEMINI.md](../GEMINI.md) | Gemini/에이전트 작업 규칙, Unity CLI 명령, 폰트/인코딩 제약 |
 
-> **충돌 시 우선순위**: `08_Fun_Rework_Plan.md` > `01_GameDesign.md`, `02_Systems_And_Balance.md`
+> **충돌 시 우선순위**: `10_Cousin_Castle_Design.md` > `08_Fun_Rework_Plan.md` > `01_GameDesign.md`, `02_Systems_And_Balance.md`
 > 화면·UI·연출은 `09_Design_And_Feel_Rules.md` > `04_UI_Art_Sound.md`
 
 ## 작업 규칙
