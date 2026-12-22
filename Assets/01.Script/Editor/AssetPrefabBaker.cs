@@ -84,7 +84,7 @@ namespace BeforeTheTide.Editor
             beamMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             beamMat.SetInt("_ZWrite", 0);
             beamMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            beamMat.renderQueue = 3060;
+            DrawAfterWater(beamMat, 40);
             EditorUtility.SetDirty(beamMat);
             cat.LighthouseBeamMat = beamMat;
         }
@@ -584,9 +584,16 @@ namespace BeforeTheTide.Editor
             mat.SetInt("_DstBlend", (int)(additive ? UnityEngine.Rendering.BlendMode.One : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
             mat.SetInt("_ZWrite", 0);
             mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            mat.renderQueue = 3100;
+            DrawAfterWater(mat, 50);
             EditorUtility.SetDirty(mat);
             return mat;
+        }
+
+        /// <summary>URP recomputes the queue from _QueueOffset (max 50) on reimport, so a bare renderQueue is lost in builds. Water uses 3000 and 3010.</summary>
+        private static void DrawAfterWater(Material mat, int offset)
+        {
+            mat.SetFloat("_QueueOffset", offset);
+            mat.renderQueue = 3000 + offset;
         }
 
         private static Material CreateOrLoadMat(string path, Shader shader)
