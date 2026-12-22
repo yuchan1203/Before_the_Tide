@@ -31,8 +31,13 @@ namespace BeforeTheTide.Visuals
         private StructureVisualFactory _visualFactory;
         private ShellPickupViewController _shellPickups;
         private readonly Dictionary<int, ViewEntry> _views = new Dictionary<int, ViewEntry>();
-        private readonly MaterialPropertyBlock _hpMpb = new MaterialPropertyBlock();
+        private MaterialPropertyBlock _hpMpb;
         private GameObject _starterProps;
+
+        private void Awake()
+        {
+            _hpMpb = new MaterialPropertyBlock();
+        }
 
         public void SetCamera(Camera cam)
         {
