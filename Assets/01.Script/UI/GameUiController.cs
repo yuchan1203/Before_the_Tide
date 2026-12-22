@@ -40,9 +40,11 @@ namespace BeforeTheTide.UI
         private Button _callWaveBtn;
 
         private UiMotion _toast;
+        private RectTransform _toastRt;
         private TextMeshProUGUI _toastText;
         private float _toastTimer;
 
+        private WaveBannerView _banner;
         private ToolDockView _dock;
         private GameObject _skillsGo;
         private SkillButton _tamp;
@@ -66,6 +68,7 @@ namespace BeforeTheTide.UI
 
             _gm.OnFloatingText += SpawnFloatingText;
             _gm.OnTipRequested += ShowTip;
+            _gm.OnBanner += ShowBanner;
             _gm.OnShowSettlement += OpenSettlement;
             _gm.OnShowEnding += OpenEnding;
             _gm.OnNewRunStarted += OnNewRunStarted;
@@ -85,6 +88,7 @@ namespace BeforeTheTide.UI
             if (_gm == null) return;
             _gm.OnFloatingText -= SpawnFloatingText;
             _gm.OnTipRequested -= ShowTip;
+            _gm.OnBanner -= ShowBanner;
             _gm.OnShowSettlement -= OpenSettlement;
             _gm.OnShowEnding -= OpenEnding;
             _gm.OnNewRunStarted -= OnNewRunStarted;
@@ -134,6 +138,7 @@ namespace BeforeTheTide.UI
             BuildWaveTimeline(root);
             BuildTopRightButtons(root);
             BuildToast(root);
+            _banner = new WaveBannerView(root, _font);
             _dock = new ToolDockView(root, _gm, _font);
             BuildSkills(root);
 
@@ -209,6 +214,7 @@ namespace BeforeTheTide.UI
             var box = UiBuilderHelper.CreatePanel("Toast", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, Vector2.zero, UiTheme.Paper);
             box.pivot = new Vector2(0.5f, 1f);
             box.anchoredPosition = new Vector2(0f, -124f);
+            _toastRt = box;
             box.GetComponent<Image>().raycastTarget = false;
             var lay = box.gameObject.AddComponent<HorizontalLayoutGroup>();
             lay.padding = new RectOffset(20, 20, 8, 12);
@@ -275,8 +281,17 @@ namespace BeforeTheTide.UI
             _rightDrawer?.SetVisible(st.AreHelpersUnlocked || st.IsEquipmentUnlocked);
         }
 
-        private void OpenSettlement(SettlementSummary s) => _modals?.OpenSettlement(s);
-        private void OpenEnding() => _modals?.OpenEnding();
+        private void OpenSettlement(SettlementSummary s)
+        {
+            _banner.HideNow();
+            _modals?.OpenSettlement(s);
+        }
+
+        private void OpenEnding()
+        {
+            _banner.HideNow();
+            _modals?.OpenEnding();
+        }
 
         private void RefreshAll()
         {
@@ -309,8 +324,16 @@ namespace BeforeTheTide.UI
         {
             if (string.IsNullOrEmpty(text)) return;
             _toastText.text = text;
+            _toastRt.anchoredPosition = new Vector2(0f, _banner.IsShowing ? -240f : -124f);
             _toast.Show();
             _toastTimer = ToastSec;
+        }
+
+        private void ShowBanner(string title, string sub, BannerTone tone)
+        {
+            _toastTimer = 0f;
+            _toast.Hide();
+            _banner.Show(title, sub, tone);
         }
 
         private void SpawnFloatingText(int cellIdx, string text, Color color) => _floatingTexts?.Spawn(cellIdx, text, color);
@@ -330,6 +353,7 @@ namespace BeforeTheTide.UI
                 _toastTimer -= dt;
                 if (_toastTimer <= 0f) _toast.Hide();
             }
+            _banner.Tick(dt);
             _sand.Tick(dt);
             _water.Tick(dt);
             _shell.Tick(dt);

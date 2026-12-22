@@ -11,14 +11,40 @@ namespace BeforeTheTide.Visuals
         {
             public GameObject Root;
             public string Signature;
-            public float SpawnAnimTimer;
+            public float SpawnTime = -1f;     // seconds into the drop; negative values are the line-build delay
+            public bool Spawning;
+            public bool AnnounceLanding;
             public float HitRecoilTimer;
+            public Quaternion BaseRotation;
             public StructureHpBarView HpBar;
             public Transform LighthouseBeam;
             public bool IsDamagedMat;
             public string StructureId;
             public int Level;
         }
+
+        private sealed class FallingView
+        {
+            public Transform Root;
+            public Vector3 From;
+            public Quaternion FromRotation;
+            public float Time;
+            public float Lean;
+        }
+
+        private const float DropSec = 0.13f;
+        private const float SettleSec = 0.24f;
+        private const float DropHeight = 0.62f;
+        private const float LineStaggerSec = 0.045f;
+        private const float RecoilSec = 0.26f;
+        private const float CollapseSec = 0.42f;
+
+        /// <summary>A structure the player just built touched the sand (cell index).</summary>
+        public event System.Action<int> OnLanded;
+
+        private readonly List<FallingView> _falling = new List<FallingView>(16);
+        private int _spawnFrame = -1;
+        private int _spawnOrder;
 
         private BeachGrid _grid;
         private Material _sandMat;
@@ -102,6 +128,9 @@ namespace BeforeTheTide.Visuals
             foreach (var kv in _views)
                 if (kv.Value.Root != null) Destroy(kv.Value.Root);
             _views.Clear();
+            foreach (var f in _falling)
+                if (f.Root != null) Destroy(f.Root.gameObject);
+            _falling.Clear();
 
             _shellPickups?.ClearAll();
 
@@ -111,8 +140,17 @@ namespace BeforeTheTide.Visuals
 
         public void PlayHitRecoil(int idx)
         {
-            if (_views.TryGetValue(idx, out var entry) && entry.SpawnAnimTimer <= 0f)
-                entry.HitRecoilTimer = 0.22f;
+            // Let the current sway finish: restarting it on every damage tick reads as jitter
+            if (_views.TryGetValue(idx, out var entry) && !entry.Spawning && entry.HitRecoilTimer <= 0f)
+                entry.HitRecoilTimer = RecoilSec;
+        }
+
+        /// <summary>Ask for OnLanded once this cell's drop finishes. False when nothing is dropping there.</summary>
+        public bool TryAnnounceLanding(int idx)
+        {
+            if (!_views.TryGetValue(idx, out var entry) || !entry.Spawning) return false;
+            entry.AnnounceLanding = true;
+            return true;
         }
 
         public void LaunchPickupVisual(int idx, Vector3 targetWorldPos)
@@ -151,11 +189,27 @@ namespace BeforeTheTide.Visuals
                     existing.HpBar?.UpdateBar(ref cell, Time.unscaledDeltaTime);
                     return;
                 }
-                bool keepAnim = existing.StructureId == cell.StructureId && existing.Level == cell.StructureLevel && !isRuinsOnly;
-                RemoveView(idx);
+                bool sameBuilding = existing.StructureId == cell.StructureId && !isRuinsOnly;
+                bool sameLevel = sameBuilding && existing.Level == cell.StructureLevel;
+                if (isRuinsOnly && existing.StructureId != "ruins")
+                    BeginCollapse(idx, existing);
+                else
+                    RemoveView(idx);
 
                 var rebuilt = BuildView(idx, ref cell, isRuinsOnly, sig, damagedLook);
-                if (keepAnim) rebuilt.SpawnAnimTimer = 0f;
+                if (sameLevel)
+                {
+                    // Only the look changed (a neighbour joined, damage showed): carry on where it was
+                    rebuilt.Spawning = existing.Spawning;
+                    rebuilt.SpawnTime = existing.SpawnTime;
+                    rebuilt.AnnounceLanding = existing.AnnounceLanding;
+                    rebuilt.HitRecoilTimer = existing.HitRecoilTimer;
+                }
+                else if (sameBuilding)
+                {
+                    rebuilt.SpawnTime = DropSec * 0.6f;   // a new floor thumps down; the tower does not fall again
+                }
+                ApplyPose(rebuilt, idx);
                 return;
             }
 
@@ -167,16 +221,15 @@ namespace BeforeTheTide.Visuals
             GameObject go = _visualFactory.Build(ref cell, isRuinsOnly, damagedLook, _isNight);
 
             go.transform.SetParent(_root, false);
-            float baseY = cell.BaseGroundCm * _grid.CmToWorldY;
-            if (cell.StructureId == "drain" || cell.StructureId == "pier")
-                baseY = Mathf.Max(baseY - 0.10f, cell.CellFloorCm * _grid.CmToWorldY + 0.05f);
-            go.transform.position = new Vector3(cell.X + 0.5f, baseY, cell.Y + 0.5f);
+            go.transform.position = BasePosition(ref cell);
 
             var entry = new ViewEntry
             {
                 Root = go,
                 Signature = sig,
-                SpawnAnimTimer = isRuinsOnly ? 0f : 0.24f,
+                Spawning = !isRuinsOnly,
+                SpawnTime = isRuinsOnly ? 0f : -NextLineDelay(),
+                BaseRotation = go.transform.localRotation,
                 IsDamagedMat = damagedLook,
                 StructureId = isRuinsOnly ? "ruins" : cell.StructureId,
                 Level = cell.StructureLevel
@@ -191,7 +244,62 @@ namespace BeforeTheTide.Visuals
             entry.HpBar = StructureHpBarView.Create(entry.Root.transform, ref cell, _grid.CmToWorldY, _sandMat, _hpMpb);
             entry.HpBar?.UpdateBar(ref cell, Time.unscaledDeltaTime);
             _views[idx] = entry;
+            ApplyPose(entry, idx);
             return entry;
+        }
+
+        private Vector3 BasePosition(ref Cell cell)
+        {
+            float baseY = cell.BaseGroundCm * _grid.CmToWorldY;
+            if (cell.StructureId == "drain" || cell.StructureId == "pier")
+                baseY = Mathf.Max(baseY - 0.10f, cell.CellFloorCm * _grid.CmToWorldY + 0.05f);
+            return new Vector3(cell.X + 0.5f, baseY, cell.Y + 0.5f);
+        }
+
+        /// <summary>Structures placed in one frame (a dragged line) drop one after another.</summary>
+        private float NextLineDelay()
+        {
+            if (_spawnFrame != Time.frameCount)
+            {
+                _spawnFrame = Time.frameCount;
+                _spawnOrder = 0;
+            }
+            return Mathf.Min(_spawnOrder++, 12) * LineStaggerSec;
+        }
+
+        private void BeginCollapse(int idx, ViewEntry entry)
+        {
+            _views.Remove(idx);
+            if (entry.Root == null) return;
+            var bar = entry.Root.transform.Find("HpBar");
+            if (bar != null) bar.gameObject.SetActive(false);
+            _falling.Add(new FallingView
+            {
+                Root = entry.Root.transform,
+                From = entry.Root.transform.position,
+                FromRotation = entry.Root.transform.localRotation,
+                Lean = 16f + (idx % 3) * 5f
+            });
+        }
+
+        private void TickFalling(float dt)
+        {
+            for (int i = _falling.Count - 1; i >= 0; i--)
+            {
+                var f = _falling[i];
+                f.Time += dt;
+                float p = Mathf.Clamp01(f.Time / CollapseSec);
+                if (p >= 1f || f.Root == null)
+                {
+                    if (f.Root != null) Destroy(f.Root.gameObject);
+                    _falling.RemoveAt(i);
+                    continue;
+                }
+                float q = p * p;
+                f.Root.position = f.From + new Vector3(0f, -0.35f * q, 0.18f * q);
+                f.Root.localRotation = Quaternion.Euler(f.Lean * q, 0f, 0f) * f.FromRotation;
+                f.Root.localScale = new Vector3(1f + 0.22f * q, 1f - 0.85f * q, 1f + 0.22f * q);
+            }
         }
 
         private void RemoveView(int idx)
@@ -225,42 +333,71 @@ namespace BeforeTheTide.Visuals
                     entry.HpBar?.UpdateBar(ref _grid.Cells[kv.Key], dt);
             }
 
+            TickFalling(dt);
             _shellPickups?.Tick(dt);
         }
 
         private void UpdateEntryAnimation(ViewEntry entry, int cellIdx, float dt)
         {
-            if (entry.SpawnAnimTimer > 0f)
+            if (entry.Spawning)
             {
-                entry.SpawnAnimTimer = Mathf.Max(0f, entry.SpawnAnimTimer - dt);
-                float p = 1f - entry.SpawnAnimTimer / 0.24f;
-                float squash = 1f + Mathf.Sin(p * Mathf.PI) * 0.24f;
-                float lift = (1f - p) * (1f - p) * 0.48f;
-                entry.Root.transform.localScale = new Vector3(1f / Mathf.Sqrt(squash), squash, 1f / Mathf.Sqrt(squash));
-                ref Cell c = ref _grid.Cells[cellIdx];
-                entry.Root.transform.position = new Vector3(c.X + 0.5f, c.BaseGroundCm * _grid.CmToWorldY + lift, c.Y + 0.5f);
-                if (entry.SpawnAnimTimer <= 0f)
+                float before = entry.SpawnTime;
+                entry.SpawnTime += dt;
+                if (before < DropSec && entry.SpawnTime >= DropSec && entry.AnnounceLanding)
                 {
-                    entry.Root.transform.localScale = Vector3.one;
-                    entry.Root.transform.position = new Vector3(c.X + 0.5f, c.BaseGroundCm * _grid.CmToWorldY, c.Y + 0.5f);
+                    entry.AnnounceLanding = false;
+                    OnLanded?.Invoke(cellIdx);
                 }
+                if (entry.SpawnTime >= DropSec + SettleSec) entry.Spawning = false;
+                ApplyPose(entry, cellIdx);
             }
             else if (entry.HitRecoilTimer > 0f)
             {
                 entry.HitRecoilTimer = Mathf.Max(0f, entry.HitRecoilTimer - dt);
-                float p = 1f - entry.HitRecoilTimer / 0.22f;
-                float squashY = 1f - Mathf.Sin(p * Mathf.PI) * 0.20f;
-                float stretchXZ = 1f / Mathf.Sqrt(Mathf.Max(0.4f, squashY));
-                entry.Root.transform.localScale = new Vector3(stretchXZ, squashY, stretchXZ);
-                ref Cell c = ref _grid.Cells[cellIdx];
-                float jiggle = Mathf.Sin(p * Mathf.PI * 5f) * (1f - p) * 0.08f;
-                entry.Root.transform.position = new Vector3(c.X + 0.5f + jiggle, c.BaseGroundCm * _grid.CmToWorldY, c.Y + 0.5f);
-                if (entry.HitRecoilTimer <= 0f)
+                ApplyPose(entry, cellIdx);
+            }
+        }
+
+        private void ApplyPose(ViewEntry entry, int cellIdx)
+        {
+            var t = entry.Root.transform;
+            Vector3 pos = BasePosition(ref _grid.Cells[cellIdx]);
+            Quaternion rot = entry.BaseRotation;
+            float tall = 1f;
+
+            if (entry.Spawning)
+            {
+                if (entry.SpawnTime < 0f)
                 {
-                    entry.Root.transform.localScale = Vector3.one;
-                    entry.Root.transform.position = new Vector3(c.X + 0.5f, c.BaseGroundCm * _grid.CmToWorldY, c.Y + 0.5f);
+                    t.localScale = Vector3.zero;
+                    return;
+                }
+                if (entry.SpawnTime < DropSec)
+                {
+                    float p = entry.SpawnTime / DropSec;
+                    pos.y += (1f - p * p) * DropHeight;
+                    tall = 1.14f;
+                }
+                else
+                {
+                    float p = Mathf.Clamp01((entry.SpawnTime - DropSec) / SettleSec);
+                    tall = 1f - 0.30f * Mathf.Exp(-4.5f * p) * Mathf.Cos(p * Mathf.PI * 2.4f) * (1f - p);
                 }
             }
+            else if (entry.HitRecoilTimer > 0f)
+            {
+                // Pushed away from the sea (+z), then springs back
+                float p = 1f - entry.HitRecoilTimer / RecoilSec;
+                float push = Mathf.Sin(p * Mathf.PI) * (1f - p * 0.4f);
+                pos.z += push * 0.07f;
+                rot = Quaternion.Euler(push * 8f, 0f, 0f) * rot;
+                tall = 1f - push * 0.07f;
+            }
+
+            float wide = 1f / Mathf.Sqrt(tall);
+            t.position = pos;
+            t.localRotation = rot;
+            t.localScale = new Vector3(wide, tall, wide);
         }
     }
 }

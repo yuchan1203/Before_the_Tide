@@ -81,6 +81,7 @@ namespace BeforeTheTide.Core
         public event Action OnInitialized;
         public event Action<int, string, Color> OnFloatingText;
         public event Action<string> OnTipRequested;
+        public event Action<string, string, BannerTone> OnBanner;
         public event Action<SettlementSummary> OnShowSettlement;
         public event Action OnShowEnding;
         public event Action OnOpenSkillTree;
@@ -131,6 +132,7 @@ namespace BeforeTheTide.Core
                 () => FinishRunAndSettle(true),
                 TriggerTimeEffect,
                 () => _ = SaveGameAsync(),
+                (title, sub, tone) => OnBanner?.Invoke(title, sub, tone),
                 () => IsRunBlocked));
 
             if (HudController != null)
@@ -168,6 +170,7 @@ namespace BeforeTheTide.Core
             if (Run.CoreCollapsedThisRun || Run.IsSettling) return;
             Run.CoreCollapsedThisRun = true;
             WaveDirector.AbortCurrentWave();
+            CameraRig.SetAnticipation(0f);
             CameraRig.TriggerShake(0.32f, 0.7f);
             VfxManager?.PlayCollapseDust(Grid.CellToWorldCenter(idx % Grid.Width, idx / Grid.Width));
             FinishRunAndSettle(false);
@@ -186,6 +189,7 @@ namespace BeforeTheTide.Core
         private void CompleteRunStart(string startTip)
         {
             _timeController.ResetForRun();
+            CameraRig.SetAnticipation(0f);
             OnNewRunStarted?.Invoke();
             OnToolChanged?.Invoke();
 

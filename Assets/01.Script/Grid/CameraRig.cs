@@ -30,6 +30,8 @@ namespace BeforeTheTide.Grid
         private float _shakeTimeLeft;
         private float _shakeDuration;
         private float _shakeIntensity;
+        private float _pullBack;
+        private float _targetPullBack;
         private bool _isPanningWithMouse;
         private Vector2 _lastPointerPos;
 
@@ -84,12 +86,18 @@ namespace BeforeTheTide.Grid
             _targetPivot = _grid.GetActiveCenterWorld();
         }
 
+        /// <summary>Only the strongest shake plays. A weaker one never inherits or prolongs it.</summary>
         public void TriggerShake(float intensity, float duration)
         {
-            _shakeIntensity = Mathf.Max(_shakeIntensity, intensity);
+            float current = _shakeTimeLeft > 0f ? _shakeIntensity * (_shakeTimeLeft / _shakeDuration) : 0f;
+            if (intensity <= current) return;
+            _shakeIntensity = intensity;
             _shakeDuration = Mathf.Max(0.05f, duration);
-            _shakeTimeLeft = Mathf.Max(_shakeTimeLeft, duration);
+            _shakeTimeLeft = _shakeDuration;
         }
+
+        /// <summary>Leans the camera out while a wave gathers; releasing it lands with the crash.</summary>
+        public void SetAnticipation(float amount01) => _targetPullBack = Mathf.Clamp01(amount01) * 0.05f;
 
         private void Update()
         {
@@ -102,6 +110,9 @@ namespace BeforeTheTide.Grid
             _orthoSize = Mathf.Lerp(_orthoSize, _targetOrthoSize, lerpT);
             _yaw = Mathf.Lerp(_yaw, _targetYaw, lerpT);
             _pivot = Vector3.Lerp(_pivot, _targetPivot, lerpT);
+
+            float pullSpeed = _targetPullBack > _pullBack ? 1.6f : 14f;
+            _pullBack = Mathf.Lerp(_pullBack, _targetPullBack, 1f - Mathf.Exp(-pullSpeed * Time.unscaledDeltaTime));
 
             ApplyTransform();
         }
@@ -179,7 +190,7 @@ namespace BeforeTheTide.Grid
 
         private void ApplyTransform()
         {
-            _cam.orthographicSize = _orthoSize;
+            _cam.orthographicSize = _orthoSize * (1f + _pullBack);
             Quaternion rot = Quaternion.Euler(_pitchDeg, _yaw, 0f);
             Vector3 offset = rot * new Vector3(0f, 0f, -_distance);
 
@@ -188,10 +199,11 @@ namespace BeforeTheTide.Grid
             {
                 _shakeTimeLeft = Mathf.Max(0f, _shakeTimeLeft - Time.unscaledDeltaTime);
                 float k = _shakeTimeLeft / _shakeDuration;
-                float amp = _shakeIntensity * k;
-                shakeOffset = new Vector3(
-                    Mathf.Sin(Time.unscaledTime * 57f) * amp,
-                    Mathf.Cos(Time.unscaledTime * 63f) * amp * 0.6f,
+                float amp = _shakeIntensity * k * k * 1.6f;
+                float t = Time.unscaledTime * 22f;
+                shakeOffset = rot * new Vector3(
+                    (Mathf.PerlinNoise(t, 0.3f) - 0.5f) * amp,
+                    (Mathf.PerlinNoise(0.7f, t) - 0.5f) * amp,
                     0f);
             }
 

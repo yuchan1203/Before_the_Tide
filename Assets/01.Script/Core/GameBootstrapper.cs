@@ -113,6 +113,7 @@ namespace BeforeTheTide.Core
             Action onFinalFlattenComplete,
             Action<float, float> triggerTimeEffect,
             Action triggerSave,
+            Action<string, string, BannerTone> emitBanner,
             Func<bool> isRunBlocked)
         {
             var runSetup = new RunSetupService(gm);
@@ -125,7 +126,8 @@ namespace BeforeTheTide.Core
                 onCoreCastleCollapsed,
                 onFinalFlattenComplete,
                 triggerTimeEffect,
-                triggerSave);
+                triggerSave,
+                emitBanner);
 
             gm.GridInput.Initialize(
                 gm.Grid,

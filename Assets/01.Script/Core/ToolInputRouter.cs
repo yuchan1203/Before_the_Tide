@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using BeforeTheTide.Data;
 using BeforeTheTide.Grid;
+using BeforeTheTide.UI;
 using UnityEngine;
 
 namespace BeforeTheTide.Core
@@ -110,6 +111,7 @@ namespace BeforeTheTide.Core
             if (preview == null || input == null) return;
 
             var run = _gm.Run;
+            preview.SetGridVisible(!IsInputBlocked() && _gm.Database.GetBuilding(run.ActiveToolId) != null);
             if (!run.IsPaused && !run.IsSettling && !run.IsInShop && input.PreviewCells.Count > 0)
             {
                 bool valid = true;
@@ -117,7 +119,8 @@ namespace BeforeTheTide.Core
                 if (t != "dig" && t != "water" && t != "repair")
                 {
                     var p0 = input.PreviewCells[0];
-                    valid = _gm.Build.CanPlace(t, p0.x, p0.y, out _, out _);
+                    valid = _gm.Build.CanPlace(t, p0.x, p0.y, out var cost, out _)
+                        && _gm.Wallet.CanAfford(cost.Sand, cost.Water, cost.Shells);
                 }
                 else if (t == "water")
                 {
@@ -220,14 +223,14 @@ namespace BeforeTheTide.Core
                 if (!_gm.Harvester.HarvestWater(x, y))
                 {
                     _gm.AudioManager?.PlayError();
-                    _emitFloatingText?.Invoke(_gm.Grid.Index(x, y), "물가를 클릭해요!", new Color(0.55f, 0.85f, 0.95f));
+                    _emitFloatingText?.Invoke(_gm.Grid.Index(x, y), "물가를 클릭해요!", UiTheme.FloatWater);
                 }
                 return;
             }
             if (tool == "repair")
             {
                 if (!_gm.Repair.TryManualRepair(x, y))
-                    _emitFloatingText?.Invoke(_gm.Grid.Index(x, y), "수리할 곳을 눌러요", new Color(0.95f, 0.82f, 0.55f));
+                    _emitFloatingText?.Invoke(_gm.Grid.Index(x, y), "수리할 곳을 눌러요", UiTheme.FloatSand);
                 return;
             }
 
